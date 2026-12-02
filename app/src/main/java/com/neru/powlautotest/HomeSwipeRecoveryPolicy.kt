@@ -32,10 +32,13 @@ internal object HomeSwipeRecoveryPolicy {
   screenWidth:Int,screenHeight:Int):Stroke? {
   if(screenWidth<300 || screenHeight<650 ||
    buttonLeft<0 || buttonRight<=buttonLeft ||
-   buttonRight>screenWidth || buttonTop<screenHeight*32/100 ||
+   buttonRight>screenWidth || buttonTop<0 ||
    buttonTop>screenHeight*83/100)return null
-  val fromY=buttonTop-maxOf(190,screenHeight*9/100)
   val travel=maxOf(85,minOf(140,screenHeight*5/100))
+  val contentTop=screenHeight*17/100
+  // HOME may already be scrolled. Keep the same safe endpoints but shorten
+  // the offset above the button instead of force-stopping a usable HOME.
+  val fromY=maxOf(buttonTop-maxOf(190,screenHeight*9/100),contentTop+travel+1)
   val toY=fromY-travel
   // Both endpoints must remain in the non-button content above the purple
   // target. A finger-up swipe is an upward scroll (not downward).

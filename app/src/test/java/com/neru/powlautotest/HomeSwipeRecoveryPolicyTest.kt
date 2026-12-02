@@ -34,6 +34,14 @@ class HomeSwipeRecoveryPolicyTest {
   assertTrue(stroke.toY>2412*17/100)
   assertEquals(340L,HomeSwipeRecoveryPolicy.SWIPE_DURATION_MS)
  }
+ @Test fun alreadyScrolledHomeStillHasASafeShortSwipe(){
+  val stroke=HomeSwipeRecoveryPolicy.strokeFor(90,746,990,1080,2412)
+  assertNotNull(stroke)
+  assertTrue(stroke!!.toY>2412*17/100)
+  assertTrue(stroke.fromY<746-45)
+  assertTrue(stroke.fromY-stroke.toY in 85..140)
+  assertNull(HomeSwipeRecoveryPolicy.strokeFor(90,550,990,1080,2412))
+ }
  @Test fun noGestureIfButtonNearTopOrScreenInvalid(){
   assertNull(HomeSwipeRecoveryPolicy.strokeFor(90,150,990,1080,2412))
   assertNull(HomeSwipeRecoveryPolicy.strokeFor(90,1175,990,0,2412))

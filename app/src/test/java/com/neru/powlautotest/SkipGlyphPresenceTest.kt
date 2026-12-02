@@ -36,6 +36,26 @@ class SkipGlyphPresenceTest {
    assertFalse(SkipGlyphPresence.visible(p,w,h,probe.x,probe.y))
   }
  }
+ @Test fun translucentSkipDoesNotRequireFlatBackground(){
+  for(bright in listOf(true,false)){
+   fun scene(shape:String):IntArray{
+    val p=IntArray(w*h){i->
+     val v=if(bright)55+(i%w)*3%100 else 110+(i%w)*3%100
+     (0xff000000L or (v.toLong()*0x010101)).toInt()
+    }
+    val ink=if(bright)-1 else 0xff111111.toInt()
+    for(y in 143..157){
+     val end=if(shape=="rectangle")496 else 496-kotlin.math.abs(y-150)*2
+     if(shape!="bar_only")for(x in 482..end)p[y*w+x]=ink
+     if(shape!="play_only")for(x in 501..502)p[y*w+x]=ink
+    }
+    return p
+   }
+   assertTrue(SkipGlyphPresence.visible(scene("skip"),w,h,492,150))
+   for(shape in listOf("rectangle","play_only","bar_only"))
+    assertFalse("$shape bright=$bright",SkipGlyphPresence.visible(scene(shape),w,h,492,150))
+  }
+ }
  @Test fun filledRectangleBesideStopBarIsNotATriangle(){
   for(dark in listOf(false,true)){
    val p=frame(dark);val ink=if(dark)-1 else 0xff333333.toInt()

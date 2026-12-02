@@ -51,6 +51,30 @@ internal object SkipGlyphPresence {
       x+r to y-r/2,x+r to y+r/2,tip to y)
      if(triangle.all{(xx,yy)->ink(xx,yy)})return true
     }
+  return filledVisible(p,w,h,cx,cy)
+ }
+ /** A translucent control can have a nonuniform background. Require the
+  * filled silhouette and detached bar, rather than equal corner luminance. */
+ private fun filledVisible(p:IntArray,w:Int,h:Int,cx:Int,cy:Int):Boolean{
+  fun gray(x:Int,y:Int):Int{
+   val c=p[y*w+x]
+   return ((c ushr 16 and 255)*30+(c ushr 8 and 255)*59+(c and 255)*11)/100
+  }
+  for(y in maxOf(20,cy-22)..minOf(h-21,cy+22))
+   for(x in maxOf(6,cx-34)..minOf(w-40,cx+22))
+    for(r in 5..9)for(gap in 3..6)for(bright in listOf(true,false)){
+     fun foreground(xx:Int,yy:Int):Boolean = if(bright)gray(xx,yy)>=200 else gray(xx,yy)<=55
+     fun background(xx:Int,yy:Int):Boolean = if(bright)gray(xx,yy)<=155 else gray(xx,yy)>=100
+     val tip=x+2*r-1;val bar=tip+gap
+     val inside=listOf(x+2 to y,x+2 to y-r/2,x+2 to y+r/2,
+      x+r to y,tip-2 to y,x+1 to y-r+2,x+1 to y+r-2,
+      bar to y,bar to y-r+2,bar to y+r-2)
+     if(!inside.all{(xx,yy)->foreground(xx,yy)})continue
+     val outside=listOf(x-3 to y,x+r to y-r/2-3,x+r to y+r/2+3,
+      tip to y-r/2-2,tip to y+r/2+2,bar-2 to y-r+1,
+      bar-2 to y+r-1,bar+4 to y)
+     if(outside.all{(xx,yy)->background(xx,yy)})return true
+    }
   return false
  }
  fun dismissVisible(p:IntArray,w:Int,h:Int,x:Int,y:Int,allowSkip:Boolean):Boolean =
