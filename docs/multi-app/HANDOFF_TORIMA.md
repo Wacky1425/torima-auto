@@ -283,3 +283,6 @@
 - ローカル配布Pythonテスト2件とdiff check合格。Android単体テスト・配布・修正版OPPOはこの時点で未確認。個人画像・生ログは公開Gitへ追加しない。
 
 - 中間3a2692abのQA #46788108695は矩形拒否の新規テスト1件で停止（163件中1失敗）、未公開。斜辺直外の背景検査を追加し、ローカルKotlin 2.0.21でSkipGlyphPresenceTest/DismissProbePolicyTestの12件合格。動画実フレームの同一幾何検査は旧中心で未検出、右端で塗りつぶし形を検出。DEV初回は依存取得失敗、再試行済み。最終CIは補強後で再確認する。
+
+- 最終コード `3759c86337ceadbb183f2a91b872190a9183a0c6`。QA100029、QA #46788762043成功。QA/Debug単体テストと固定署名ビルド・配布フロー完了。動画の私的フレームを本Kotlin検出器へ入力し、旧ノード中央ではfalse、現在Skip右端ではtrueを確認。公開manifestのversion/sourceと匿名APK 2,964,460 bytesのSHA256を照合。正式latestはv3.14/420174934、共通/統合/設定/CI差分なし。修正版OPPOは未確認。次は登録し直さず上書き→横長Skip→次のCloseを実機確認し、直後のDrive診断と動画を照合。
+- DEV #46788762072も成功。最終ローカルdiff check合格。
