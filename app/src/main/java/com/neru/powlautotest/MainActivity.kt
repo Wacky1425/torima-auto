@@ -14,19 +14,22 @@ class MainActivity:AppCompatActivity(){
  private lateinit var collectionOverview:TextView
  private lateinit var homeExperimentInfo:TextView
  private var lastShown=""
+ private fun TextView.setTextIfChanged(value:String){
+  if(text.toString()!=value) text=value
+ }
  private val refresh=object:Runnable{override fun run(){
   val s=PowlAccessibilityService.instance
-  state.text=if(s==null)"アクセシビリティ：未接続" else "アクセシビリティ：接続済み"
-  collectionOverview.text=CollectionRunStore.summary(this@MainActivity)
-  findViewById<TextView>(R.id.visualDiagnosticsCount).text=
-   "保存画像：${ScreenshotDiagnostics.count(this@MainActivity)}枚（最大${ScreenshotDiagnostics.MAX_SAVED_IMAGES}枚）"
+  state.setTextIfChanged(if(s==null)"アクセシビリティ：未接続" else "アクセシビリティ：接続済み")
+  collectionOverview.setTextIfChanged(CollectionRunStore.summary(this@MainActivity))
+  findViewById<TextView>(R.id.visualDiagnosticsCount).setTextIfChanged(
+   "保存画像：${ScreenshotDiagnostics.count(this@MainActivity)}枚（最大${ScreenshotDiagnostics.MAX_SAVED_IMAGES}枚）")
   val preferred=HomeTouchProfile.bestTrialId(this@MainActivity)
   val style=HomeTouchTrials.variants.firstOrNull{it.id==preferred}
   val latest=HomeTrialJournal.shortSummary(this@MainActivity)
-  homeExperimentInfo.text=latest + "\n" +
+  homeExperimentInfo.setTextIfChanged(latest + "\n" +
    HomeManualComparison.summary(this@MainActivity) + "\n" +
    HomeRecoveryJournal.summary(this@MainActivity) +
-   if(style!=null && !latest.contains("HOME成功")) "\n以前に成功を記録した入力：${style.label}" else ""
+   if(style!=null && !latest.contains("HOME成功")) "\n以前に成功を記録した入力：${style.label}" else "")
   val text=s?.report.orEmpty()
   if(text.isNotBlank() && text!=lastShown){lastShown=text;results.text=text}
   h.postDelayed(this,500)

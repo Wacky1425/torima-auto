@@ -60,9 +60,11 @@ class Lab:
             raise LabError('Device offline or unauthorized; unlock/authorize it manually')
 
     def foreground(self):
-        text = self.adb_run('shell', 'dumpsys', 'window', 'windows').decode('utf-8', 'replace')
-        focused = [line for line in text.splitlines() if 'mCurrentFocus=' in line]
-        if len(focused) != 1:
+        text = self.adb_run('shell', 'dumpsys', 'window').decode('utf-8', 'replace')
+        displays = re.findall(r'^\s*mTopFocusedDisplayId=(\d+)\s*$', text, re.MULTILINE)
+        focused = re.findall(r'^\s*mCurrentFocus=(.+)$', text, re.MULTILINE)
+        focused = [line for line in focused if line.strip() != 'null']
+        if displays != ['0'] or len(focused) != 1:
             raise LabError('Cannot establish a unique focused app')
         m = re.search(r'\s([A-Za-z0-9_.]+)/[A-Za-z0-9_.$]+', focused[0])
         if not m or m[1] not in self.allowed:

@@ -29,8 +29,13 @@ class LabTest(unittest.TestCase):
         self.assertEqual(argv[1:3], ['-s', '192.0.2.1:12345'])
         a = argv[3:]
         if a == ['get-state']: return b'device'
-        if a[:3] == ['shell','dumpsys','window']:
-            return ('mCurrentFocus=Window{abc u0 ' + self.focus + '/.MainActivity}').encode()
+        if a == ['shell', 'dumpsys', 'window']:
+            return (
+                '  Display: mDisplayId=8\n  mCurrentFocus=null\n'
+                '  Display: mDisplayId=0 (organized)\n'
+                f'  mCurrentFocus=Window{{abc u0 {self.focus}/.MainActivity}}\n'
+                '  mTopFocusedDisplayId=0\n'
+            ).encode()
         if a == ['shell','wm','size']: return b'Physical size: 1080x2412'
         if a == ['exec-out','screencap','-p']:
             if self.change: self.focus = 'com.android.vending'
@@ -51,6 +56,18 @@ class LabTest(unittest.TestCase):
     def test_stable_and_other_apps_cannot_be_scope(self):
         for scope in ['all', 'com.neru.powlautotest', 'com.android.vending']:
             with self.assertRaises(m.LabError): m.Lab({'serial':'test', 'scope':scope})
+
+    def test_ambiguous_or_secondary_display_blocks_input(self):
+        for secondary, top in [('Window{def u0 other/.Activity}', '0'), ('null', '8')]:
+            def window(argv, timeout=30):
+                return self.fake(argv, timeout).replace(
+                    b'mCurrentFocus=null', f'mCurrentFocus={secondary}'.encode()
+                ).replace(b'mTopFocusedDisplayId=0', f'mTopFocusedDisplayId={top}'.encode())
+
+            self.lab.execute = window
+            with self.assertRaises(m.LabError):
+                self.lab.tap(10, 10)
+        self.assertFalse(any('input' in a for a in self.calls))
 
     def test_other_foreground_blocks_input(self):
         for package in ['com.android.vending','com.neru.powlautotest','com.android.settings','jp.co.incrementp.milemobile']:
