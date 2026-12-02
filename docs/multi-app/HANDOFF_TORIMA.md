@@ -304,3 +304,6 @@
 - updateは公開QA manifestのID/channel/経路/size/SHA検証とADB install-r。install-localはaaptのQA ID/版とapksignerによるインストール済みQAとの同一証明書を検証。鍵を生成/アンインストール/ダウングレードはしない。ローカル鍵がなければ既存Actionsのビルドを利用。CI/共有設定は変更なし。
 - QA source setにDUMP permission＋Binder UID2000制限のread-only DeviceLabProviderを追加。認証済みADB shellが既存診断ZIPをcontent readできる。正式版/DEVには含めず、ネットワークlistenerや任意コマンド受付も作らない。Android権限やロック解除は本人が行う。
 - ローカルPython12件（端末/前面/scope/撮影変化/停止/予算/plan事前検証/署名不一致/正式版拒否）と既存配布2件合格。PowerShell/Windows実機とProviderの端末上の読取は未確認。Android CI・公開QA検証は後記。次はWindowsで起動スクリプトを1回実行→ローカルエージェントがdoctor/update/smokeとartifact読取を実行し、初回接続結果を確認する。
+
+- 実装 b237336e1d05313e6e235fccad1b0ba989b45288、UI階層の古い結果拒否補強 3e75e6f6a57d8e3683351e3171fc201e961eab5c。ランナーPythonは補強後13件合格。QA31 #46796518009成功、Providerを含むAndroid QA/Debugテスト・固定署名ビルド・配布完了。DEV55は後続pushによりcancelled。APK100031 2,966,324 bytesを匿名取得しmanifest/source/SHA256照合済み。正式latestはv3.14。
+- 補強はPCスクリプト/テストのみでAndroid sourceに追加変更なし。後続QA32 #46796619712 / DEV56 #46796619634は確認時点で進行中。Windows PowerShellの実行、端末のADB診断export、ローカルCodex認証・実機修正サイクルは未確認。最終完了扱いにせず、ユーザーがWindowsでStart-DeviceLab.ps1を1回起動するところから再開する。常駐/クラウド→PC自動転送は未実装。
