@@ -307,3 +307,13 @@
 
 - 実装 b237336e1d05313e6e235fccad1b0ba989b45288、UI階層の古い結果拒否補強 3e75e6f6a57d8e3683351e3171fc201e961eab5c。ランナーPythonは補強後13件合格。QA31 #46796518009成功、Providerを含むAndroid QA/Debugテスト・固定署名ビルド・配布完了。DEV55は後続pushによりcancelled。APK100031 2,966,324 bytesを匿名取得しmanifest/source/SHA256照合済み。正式latestはv3.14。
 - 補強はPCスクリプト/テストのみでAndroid sourceに追加変更なし。後続QA32 #46796619712 / DEV56 #46796619634は確認時点で進行中。Windows PowerShellの実行、端末のADB診断export、ローカルCodex認証・実機修正サイクルは未確認。最終完了扱いにせず、ユーザーがWindowsでStart-DeviceLab.ps1を1回起動するところから再開する。常駐/クラウド→PC自動転送は未実装。
+
+## 2026-12-02 Torima担当：Windows／OPPOでの初回QAスモーク完了
+
+- ブランチ `dev/torima`。コード `bb9e5103eecc79302459d6a2f3fa7796505f5ac8`。変更は `app/device-lab/lab.py`、`app/device-lab/tests/test_lab.py`、`MainActivity.kt`。実機の2回の失敗に対応し、既定ディスプレイのフォーカス判定と、QA画面の同値テキスト書き直しを修正した。
+- Windowsの指定端末でdoctor成功・scope=qa。ADB 37.0.0、Python 3.13.15、Git 2.55.0.windows.3、Codex CLI 0.173.0。Android Studio付属JDK 21.0.10とSDK Platform 35あり。JAVA_HOME、build-tools 35.0.0、固定QA鍵の構成は揃わず、ローカルAPKビルド省略。
+- ローカルPython単体テスト16件とdiff check合格。QA CI #46807947107の共通・更新ライブラリ・Android QA/Debug単体テスト、固定署名ビルド・公開が成功。DEV CI #46807947504成功。
+- 失敗の再現はQA100032（source `3e75e6f6a57d8e3683351e3171fc201e961eab5c`）。OPPOの `dumpsys window windows` にはフォーカス行がなく、全体出力には既定ディスプレイのフォーカスと別ディスプレイのnullがあった。ランナー修正後、QA100032のUI階層取得は `could not get idle state` で失敗。比較用のQAホーム画像・PIDログ・診断ZIPはローカル `app/device-lab/artifacts/20261202-131059-baseline-100032/`。
+- 実機成功はQA100033（3.14-qa.100033）。公開manifestのsource一致確認後、`lab.py update`で検証済みAPKを上書き。 `lab.py smoke --seconds 10` でQA画面2枚・各20ノードのQA階層・QA PIDログ2本（致命的例外なし）・正常な診断ZIP（94エントリ）を確認。ノード学習32件・画像学習28件・保存画像24件は上書き前後で一致。ローカル証拠は `app/device-lab/artifacts/20261202-131543-27336/`。
+- QA内の学習一覧は操作ごとに最新UI階層のボタン位置を読み、2タップで開いた。一覧タイトルと表示行5件を画像・階層で確認し、チェック状態には触れていない。ローカル証拠は `app/device-lab/artifacts/20261202-131713-27800/`。終了時に `lab.py stop` 成功、STOPあり。
+- 未確認は実トリマ回収・広告・Play遷移の原因。次は許可された対象と時間の範囲で、既存学習を使って横長Skipと続くClose、スクロール済みHOMEを個別に確認する。画像・診断ZIP・ログ・端末設定・鍵はGit管理外。
