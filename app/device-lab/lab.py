@@ -11,6 +11,7 @@ import sys
 import time
 import urllib.request
 import zipfile
+import xml.etree.ElementTree as ET
 
 QA = 'com.neru.powlautotest.qa'
 TORIMA = 'jp.co.incrementp.milemobile'
@@ -93,10 +94,16 @@ class Lab:
         if self.guard() != before:
             raise LabError('Foreground changed during capture; discarded')
         # Device temporary path is fixed, never interpolated user shell text.
+        self.adb_run('shell', 'rm', '-f', '/data/local/tmp/torima-lab.xml')
         self.adb_run('shell', 'uiautomator', 'dump', '/data/local/tmp/torima-lab.xml', timeout=15)
         xml = self.adb_run('exec-out', 'cat', '/data/local/tmp/torima-lab.xml')
         if self.guard() != before:
             raise LabError('Foreground changed during hierarchy capture; discarded')
+        try:
+            if ET.fromstring(xml).tag != 'hierarchy':
+                raise LabError('Invalid UI hierarchy')
+        except ET.ParseError:
+            raise LabError('Missing UI hierarchy; no stale dump accepted')
         folder.mkdir(parents=True, exist_ok=True)
         (folder / 'screen.png').write_bytes(screen)
         (folder / 'ui.xml').write_bytes(xml)

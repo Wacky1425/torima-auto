@@ -69,6 +69,15 @@ class LabTest(unittest.TestCase):
         with self.assertRaises(m.LabError): self.lab.snapshot(self.base/'out')
         self.assertFalse((self.base/'out'/'screen.png').exists())
 
+    def test_failed_dump_is_not_reported_as_a_successful_capture(self):
+        original=self.lab.execute
+        def invalid(argv,timeout=30):
+            if argv[3:5]==['exec-out','cat']:return b'ERROR: no hierarchy'
+            return original(argv,timeout)
+        self.lab.execute=invalid
+        with self.assertRaises(m.LabError):self.lab.snapshot(self.base/'out')
+        self.assertFalse((self.base/'out'/'screen.png').exists())
+
     def test_outside_bounds_is_not_tapped(self):
         for x,y in [(-1,0),(1080,0),(0,2412)]:
             with self.assertRaises(m.LabError): self.lab.tap(x,y)
