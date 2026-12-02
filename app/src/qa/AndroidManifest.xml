@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- QA only. Authorized ADB shell can export diagnostics; no network listener. -->
+        <provider android:name=".DeviceLabProvider"
+            android:authorities="${applicationId}.device-lab"
+            android:exported="true"
+            android:readPermission="android.permission.DUMP"
+            android:grantUriPermissions="false" />
+    </application>
+</manifest>

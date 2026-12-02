@@ -212,3 +212,11 @@ Androidビルド: 未実行 / 合格 / 失敗
 
 - 最終コード `9422819c89267a424877424f4a1368ee525559f4`。QA100030、QA #46791818795 / DEV #46791818715成功。QA/Debug単体テスト・固定署名ビルド・配布フロー通過。末尾動画の5秒間隔フレーム5枚で連続検出（直前の1枚は未検出）を本Kotlinで確認。正式latest=v3.14/420174934を維持、共通/統合/設定/CI差分なし。修正版OPPOは未確認。次は同じQAへ上書きし、既存登録のまま末尾Skipとスクロール済みHOMEの再起動回避を確認。Play遷移の原因と全広告対応は引き続き未解決として扱う。
 - 公開manifestの版/sourceと匿名APK 2,965,308 bytesのSHA256を照合済み。
+
+
+## 2026-12-02 Torima担当：WindowsワイヤレスADB実機開発基盤
+- ユーザー指示で最優先を実機テスト環境へ変更。クラウドのシェルからWindows/OPPOへ接続するツールは未提供で、Windows上のADB状態は未確認。PC側ローカルCodexを実行担当とし、クラウドチャット指示の自動転送や常駐無人実行ができたとは主張しない。
+- app/device-labにPythonランナー、Windows起動PowerShell、ローカルCodex用反復タスク、手順・設定例・回帰テストを追加。端末serial固定、QAのみ初期scope、実トリマは許可範囲内のopt-in、前面/画面境界/操作回数/180秒以下の制限、STOPファイルとQAのみ停止、有限scenario、PNG/UI階層/QA PIDログ/診断ZIPをローカルGit無視artifactへ保存。外部アプリやロック・権限確認で自動操作を続行しない。画像には個人情報が残り得るので公開Gitへ追加しない。
+- updateは公開QA manifestのID/channel/経路/size/SHA検証とADB install-r。install-localはaaptのQA ID/版とapksignerによるインストール済みQAとの同一証明書を検証。鍵を生成/アンインストール/ダウングレードはしない。ローカル鍵がなければ既存Actionsのビルドを利用。CI/共有設定は変更なし。
+- QA source setにDUMP permission＋Binder UID2000制限のread-only DeviceLabProviderを追加。認証済みADB shellが既存診断ZIPをcontent readできる。正式版/DEVには含めず、ネットワークlistenerや任意コマンド受付も作らない。Android権限やロック解除は本人が行う。
+- ローカルPython12件（端末/前面/scope/撮影変化/停止/予算/plan事前検証/署名不一致/正式版拒否）と既存配布2件合格。PowerShell/Windows実機とProviderの端末上の読取は未確認。Android CI・公開QA検証は後記。次はWindowsで起動スクリプトを1回実行→ローカルエージェントがdoctor/update/smokeとartifact読取を実行し、初回接続結果を確認する。

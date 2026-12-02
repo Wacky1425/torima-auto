@@ -1,0 +1,6 @@
+{
+  "serial": "REPLACE_WITH_ADB_DEVICE_SERIAL",
+  "scope": "qa",
+  "max_seconds": 120,
+  "max_actions": 30
+}
