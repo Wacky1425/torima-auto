@@ -2619,7 +2619,8 @@ class AutoFlow(
   // A taught finger point can be near the edge of a valid button. Its glyph
   // belongs to the CURRENT control, not necessarily directly under that point.
   val probe=DismissProbePolicy.point(DismissProbePolicy.Point(point.x,point.y),
-   decision.target?.rect?.let{DismissProbePolicy.Box(it.left,it.top,it.right,it.bottom)})
+   decision.target?.rect?.let{DismissProbePolicy.Box(it.left,it.top,it.right,it.bottom)},
+   skip=mayProbeSkip(decision,snapshot,point))
   val glyphPoint=Point(probe.x,probe.y)
   if(!learnedXPending && now-learnedXLastRequest>=1_400L){
    learnedXPending=true;learnedXLastRequest=now

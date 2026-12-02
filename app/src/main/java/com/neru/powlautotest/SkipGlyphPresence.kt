@@ -1,6 +1,6 @@
 package com.neru.powlautotest
 
-/** Outlined triangle + vertical stop bar (▷|). Only inspected near a verified control. */
+/** Outlined or filled triangle + vertical stop bar. Only near a verified control. */
 internal object SkipGlyphPresence {
  fun visible(p:IntArray,w:Int,h:Int,cx:Int,cy:Int):Boolean{
   if(w<300 || h<450 || p.size!=w*h || cx !in 0 until w || cy !in 0 until h)return false
@@ -31,7 +31,16 @@ internal object SkipGlyphPresence {
       return strongest>=70
      }
      if(!ink(bar,y-r+1) || !ink(bar,y) || !ink(bar,y+r-1))continue
-     if(kotlin.math.abs(gray(x+r/2,y)-bg)>35)continue // hollow interior
+     val hollow=kotlin.math.abs(gray(x+r/2,y)-bg)<=35
+     // A filled triangle must have ink across its interior AND a sloping
+     // silhouette. This rejects solid rectangles, play-only marks and rims.
+     val filled=ink(x+r/2,y) && ink(x+r,y) &&
+      ink(x+2,y-r/2) && ink(x+2,y+r/2) &&
+      kotlin.math.abs(gray(x+r,y-r-2)-bg)<=35 &&
+      kotlin.math.abs(gray(x+r,y+r+2)-bg)<=35 &&
+      kotlin.math.abs(gray(tip,y-r/2-2)-bg)<=35 &&
+      kotlin.math.abs(gray(tip,y+r/2+2)-bg)<=35
+     if(!hollow && !filled)continue
      if(kotlin.math.abs(gray(bar+3,y)-bg)>35)continue
      val triangle=listOf(
       x to y-r+1,x to y,x to y+r-1,

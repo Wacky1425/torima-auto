@@ -16,6 +16,36 @@ class SkipGlyphPresenceTest {
    for(x in 496..509){dot(x,83+(x-496)/2);dot(x,97-(x-496)/2)}
   }
  }
+ @Test fun filledTriangleInWideCaptionControlUsesTrailingGlyph(){
+  val box=DismissProbePolicy.Box(388,126,516,174)
+  val tap=DismissProbePolicy.Point(470,150)
+  val probe=DismissProbePolicy.point(tap,box,skip=true)
+  assertEquals(DismissProbePolicy.Point(492,150),probe)
+  assertEquals(DismissProbePolicy.Point(452,150),DismissProbePolicy.point(tap,box))
+  for(dark in listOf(false,true)){
+   val p=frame(dark)
+   val ink=if(dark)-1 else 0xff333333.toInt()
+   for(y in 143..157){
+    val end=496-(kotlin.math.abs(y-150)*2)
+    for(x in 482..end)p[y*w+x]=ink
+    for(x in 501..502)p[y*w+x]=ink
+   }
+   assertTrue(SkipGlyphPresence.visible(p,w,h,probe.x,probe.y))
+   assertFalse(SkipGlyphPresence.visible(p,w,h,452,150))
+   for(y in 143..157)for(x in 501..502)p[y*w+x]=if(dark)0xff111111.toInt() else -1
+   assertFalse(SkipGlyphPresence.visible(p,w,h,probe.x,probe.y))
+  }
+ }
+ @Test fun filledRectangleBesideStopBarIsNotATriangle(){
+  for(dark in listOf(false,true)){
+   val p=frame(dark);val ink=if(dark)-1 else 0xff333333.toInt()
+   for(y in 83..97){
+    for(x in 496..509)p[y*w+x]=ink
+    for(x in 513..514)p[y*w+x]=ink
+   }
+   assertFalse(SkipGlyphPresence.visible(p,w,h,504,90))
+  }
+ }
  @Test fun recognizesOutlinedTriangleBarInEitherPolarity(){
   for(dark in listOf(false,true)){
    val p=frame(dark);draw(p,dark)

@@ -274,3 +274,10 @@
 - 変更：ManualOperationRecorder/Policy/Store、PowlAccessibilityService、ScreenCollector、ScreenshotDiagnostics、DiagnosticBundleExporter、MainActivity、操作バー説明/サービスイベント設定。単体回帰：撮影中フレームの不正前後付け、時刻同値/古い/不正フレーム、アプリ退場再入場、連続操作の時刻、他アプリ除外、上限/スクロール通知統合、直近2回のZIP、途中/未知ファイルの除外、画像なし記録。OPPO実機は未検証。次は手動記録→広告Skip/紫ボタンを実際に押す→保存→Drive送信を確認。
 - コード `b4f03c132554edfff62e3be5078e842379dc3a72`。QA100027、QA #44208094211 / DEV #44208094309成功。共通/更新ライブラリ/QA・Debug単体テストと固定署名QAビルド通過。正式latestはv3.14/420174934を維持。共通/統合/設定/CIに変更なし。Androidウィンドウ画像とクリック/スクロール通知がOPPOで届くかは実機確認待ち。
 - 公開manifestのversionCode/sourceShaと匿名取得APKのSHA256を照合、APK 2,964,076 bytesを確認。既存学習を残して同じQAへ上書きし、手動記録→実操作→保存→Drive送信の実機テストへ進む。
+
+
+## 2026-12-02 Torima担当：横長Skipの右端・塗りつぶし図形
+- dev/torima。QA100027の動画と同時刻のDrive診断を照合。最初の広告はSkip入力後、次のCloseで待機。HOMEはACTION_CLICK後もHOMEだが短い上スワイプ＋ジェスチャーで広告へ遷移。後半は現在の登録Skipに一致・sameControl=trueでも7画像連続visible=false。
+- 後半の横長Skipではノード中央と右端の図形が離れ、描画検査が輪郭三角のみ対応していた。現在のSkipとして認めた横長ノードだけ、図形確認点を右端の高さ半分内側へ変更。実入力点は登録位置を維持。塗りつぶし三角＋離れた縦線も内部と斜辺外側の背景を検証して対応。未登録の推測、通常画面、ガチャ、2画像確認と鮮度制限は変更しない。
+- 対象：AutoFlow、DismissProbePolicy、SkipGlyphPresenceと単体テスト。塗りつぶし両極性、横長中央の見落とし、縦線欠落、矩形拒否を追加。既存の円形枠・輪郭・位置ずれ回帰も実行対象。最初の広告のCloseについては今回の修正で解消したと断定しない。HOME入力は変更しない。
+- ローカル配布Pythonテスト2件とdiff check合格。Android単体テスト・配布・修正版OPPOはこの時点で未確認。個人画像・生ログは公開Gitへ追加しない。
