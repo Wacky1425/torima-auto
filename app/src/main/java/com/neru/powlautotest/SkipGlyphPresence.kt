@@ -41,6 +41,10 @@ internal object SkipGlyphPresence {
       kotlin.math.abs(gray(tip,y-r/2-2)-bg)<=35 &&
       kotlin.math.abs(gray(tip,y+r/2+2)-bg)<=35
      if(!hollow && !filled)continue
+     // Check immediately outside the diagonal edges, not just beyond the
+     // whole bounding box: a filled rectangle otherwise fits a smaller r.
+     if(kotlin.math.abs(gray(x+r,y-r/2-3)-bg)>35 ||
+       kotlin.math.abs(gray(x+r,y+r/2+3)-bg)>35)continue
      if(kotlin.math.abs(gray(bar+3,y)-bg)>35)continue
      val triangle=listOf(
       x to y-r+1,x to y,x to y+r-1,
