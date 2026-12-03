@@ -51,7 +51,29 @@ internal object SkipGlyphPresence {
       x+r to y-r/2,x+r to y+r/2,tip to y)
      if(triangle.all{(xx,yy)->ink(xx,yy)})return true
     }
-  return filledVisible(p,w,h,cx,cy)
+  return filledVisible(p,w,h,cx,cy) || joinedVisible(p,w,h,cx,cy)
+ }
+ /** Some large filled Skip icons join the triangle tip to the stop bar. */
+ private fun joinedVisible(p:IntArray,w:Int,h:Int,cx:Int,cy:Int):Boolean{
+  fun gray(x:Int,y:Int):Int{
+   val c=p[y*w+x]
+   return ((c ushr 16 and 255)*30+(c ushr 8 and 255)*59+(c and 255)*11)/100
+  }
+  for(y in maxOf(23,cy-12)..minOf(h-24,cy+12))
+   for(x in maxOf(6,cx-27)..minOf(w-44,cx+8))
+    for(r in 13..19)for(bright in listOf(true,false)){
+     fun ink(xx:Int,yy:Int)=if(bright)gray(xx,yy)>=200 else gray(xx,yy)<=55
+     fun blank(xx:Int,yy:Int)=if(bright)gray(xx,yy)<=155 else gray(xx,yy)>=100
+     val stem=x+2*r-2
+     val end=r-3
+     if(!ink(x+2,y-end) || !ink(x+2,y+end) || !ink(x+r,y) ||
+      !ink(stem-2,y) || !ink(stem,y-end) || !ink(stem,y+end))continue
+     if(!blank(x-3,y) || !blank(stem+5,y) ||
+      !blank(x+r,y-end) || !blank(x+r,y+end) ||
+      !blank(stem-4,y-end) || !blank(stem-4,y+end))continue
+     return true
+    }
+  return false
  }
  /** A translucent control can have a nonuniform background. Require the
   * filled silhouette and detached bar, rather than equal corner luminance. */

@@ -3,6 +3,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SkipGlyphPresenceTest {
+ @Test fun largeJoinedTriangleAndBarRequireBothSilhouettes(){
+  val width=1080
+  val height=480
+  val background=0xff000000.toInt()
+  val foreground=0xffffffff.toInt()
+  fun frame(triangle:Boolean,bar:Boolean,rectangle:Boolean=false):IntArray{
+   val pixels=IntArray(width*height){background}
+   for(y in 175..208){
+    val right=if(rectangle)984 else 984-kotlin.math.abs(y-192)*28/17
+    if(triangle)for(x in 956..right)pixels[y*width+x]=foreground
+    if(bar)for(x in 983..985)pixels[y*width+x]=foreground
+   }
+   return pixels
+  }
+  assertTrue(SkipGlyphPresence.visible(frame(true,true),width,height,972,192))
+  assertFalse(SkipGlyphPresence.visible(frame(true,true),width,height,1032,192))
+  assertFalse(SkipGlyphPresence.visible(frame(true,false),width,height,972,192))
+  assertFalse(SkipGlyphPresence.visible(frame(false,true),width,height,972,192))
+  assertFalse(SkipGlyphPresence.visible(frame(true,true,rectangle=true),width,height,972,192))
+ }
  private val w=540;private val h=1206
  private fun frame(dark:Boolean)=IntArray(w*h){if(dark)0xff111111.toInt() else -1}
  private fun draw(p:IntArray,dark:Boolean,square:Boolean=false,bar:Boolean=true){
