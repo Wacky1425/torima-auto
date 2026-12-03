@@ -1164,6 +1164,15 @@ class AutoFlow(
   }
   val retryLabel=RewardAdPolicy.retryLabel(n.filter{it.node.isVisibleToUser}.flatMap{listOf(it.text,it.desc)})
   if(retryLabel!=null){
+   if(singleMove!=null){
+    val receive=snap.exactClickable("このまま受け取る").filter{
+     it.rect.width()>=service.resources.displayMetrics.widthPixels*55/100 &&
+      it.rect.height() in 90..230 &&
+      it.rect.centerY()>service.resources.displayMetrics.heightPixels*65/100
+    }.distinctBy{it.rect.toShortString()}
+    return Decision("SINGLE_RECEIVE","このまま受け取る","SINGLE_RECEIVE",
+     receive.singleOrNull(),"QA：再チャレンジせず受け取り／候補=${receive.size}")
+   }
    val captions=n.filter{it.node.isVisibleToUser && (it.text.trim()==retryLabel || it.desc.trim()==retryLabel)}
    val hits=n.filter{button->button.canPress && captions.any{
     button.rect.contains(it.rect.centerX(),it.rect.centerY())
@@ -2526,7 +2535,7 @@ class AutoFlow(
  private var retryReportPressedAt=0L
  private var retryReportPending=false
  private fun reportedRetryAllowed(snap:Snapshot):Boolean =
-  mapPhase==MapStockPolicy.Phase.OFF &&
+  singleMove==null && mapPhase==MapStockPolicy.Phase.OFF &&
    gachaPhase !in listOf(GachaSafety.Phase.AWAIT_CARDS,GachaSafety.Phase.AWAIT_RESULT) &&
    !snap.has("動画スキップ") && !snap.has("カードを1枚選んでください") &&
    !snap.has("友達にシェアする") && !snap.has("ガチャWチャンスに挑戦")
@@ -2635,7 +2644,7 @@ class AutoFlow(
   // belongs to the CURRENT control, not necessarily directly under that point.
   val probe=DismissProbePolicy.point(DismissProbePolicy.Point(point.x,point.y),
    decision.target?.rect?.let{DismissProbePolicy.Box(it.left,it.top,it.right,it.bottom)},
-   skip=mayProbeSkip(decision,snapshot,point))
+   skip=mayProbeSkip(decision,snapshot,point),screenWidth=service.resources.displayMetrics.widthPixels)
   val glyphPoint=Point(probe.x,probe.y)
   if(!learnedXPending && now-learnedXLastRequest>=1_400L){
    learnedXPending=true;learnedXLastRequest=now
