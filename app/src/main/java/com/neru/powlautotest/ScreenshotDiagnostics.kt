@@ -346,6 +346,19 @@ internal class ScreenshotDiagnostics(private val service:PowlAccessibilityServic
   }
  }
 
+ private fun nativeJoinedSkip(bitmap:Bitmap,x:Int,y:Int):Boolean{
+  // Preserve the original triangle/bar edges when a half-size probe loses them.
+  val halfWidth=48
+  val halfHeight=32
+  if(x-halfWidth<0 || x+halfWidth>bitmap.width ||
+   y-halfHeight<0 || y+halfHeight>bitmap.height)return false
+  val w=halfWidth*2
+  val h=halfHeight*2
+  val pixels=IntArray(w*h)
+  bitmap.getPixels(pixels,0,w,x-halfWidth,y-halfHeight,w,h)
+  return SkipGlyphPresence.joinedVisible(pixels,w,h,halfWidth,halfHeight)
+ }
+
  /** A local before-input glyph check. It never clicks, saves, or trusts scene identity. */
  fun probeLearnedX(x:Int,y:Int,allowLocalX:Boolean,allowSkip:Boolean,done:(Boolean?,VisualLearnedActions.Match?)->Unit){
   val now=SystemClock.elapsedRealtime()
@@ -358,7 +371,9 @@ internal class ScreenshotDiagnostics(private val service:PowlAccessibilityServic
     val small=Bitmap.createScaledBitmap(bitmap,w,h,true)
     try{
      val pixels=IntArray(w*h);small.getPixels(pixels,0,w,0,0,w,h)
-     Pair(SkipGlyphPresence.dismissVisible(pixels,w,h,x*w/bitmap.width,y*h/bitmap.height,allowSkip),
+     val visible=SkipGlyphPresence.dismissVisible(pixels,w,h,x*w/bitmap.width,y*h/bitmap.height,allowSkip)
+     val joinedSkip=allowSkip && !visible && nativeJoinedSkip(bitmap,x,y)
+     Pair(visible || joinedSkip,
       service.matchVisualLearning(pixels,w,h,allowLocalX)?.let{it.copy(x=it.x*bitmap.width/w,y=it.y*bitmap.height/h)})
     }finally{if(small!==bitmap)small.recycle()}
    }catch(_:Exception){null}finally{bitmap.recycle()}

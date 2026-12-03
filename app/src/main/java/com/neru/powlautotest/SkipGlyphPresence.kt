@@ -54,7 +54,7 @@ internal object SkipGlyphPresence {
   return filledVisible(p,w,h,cx,cy) || joinedVisible(p,w,h,cx,cy)
  }
  /** Some large filled Skip icons join the triangle tip to the stop bar. */
- private fun joinedVisible(p:IntArray,w:Int,h:Int,cx:Int,cy:Int):Boolean{
+ internal fun joinedVisible(p:IntArray,w:Int,h:Int,cx:Int,cy:Int):Boolean{
   fun gray(x:Int,y:Int):Int{
    val c=p[y*w+x]
    return ((c ushr 16 and 255)*30+(c ushr 8 and 255)*59+(c and 255)*11)/100

@@ -17,7 +17,14 @@ class SkipGlyphPresenceTest {
    }
    return pixels
   }
+  val joined=frame(true,true)
   assertTrue(SkipGlyphPresence.visible(frame(true,true),width,height,972,192))
+  val nativeCrop=IntArray(96*64){index->
+   val x=924+index%96
+   val y=160+index/96
+   joined[y*width+x]
+  }
+  assertTrue(SkipGlyphPresence.joinedVisible(nativeCrop,96,64,48,32))
   assertFalse(SkipGlyphPresence.visible(frame(true,true),width,height,1032,192))
   assertFalse(SkipGlyphPresence.visible(frame(true,false),width,height,972,192))
   assertFalse(SkipGlyphPresence.visible(frame(false,true),width,height,972,192))
