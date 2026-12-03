@@ -1130,6 +1130,16 @@ class AutoFlow(
   if(tab!=RewardTabPolicy.Tab.MOVE)return false
   return clickRewardTab(snap,RewardTabPolicy.Tab.STEPS,now)
  }
+ private fun singleMoveResult(snap:Snapshot,label:String):Decision{
+  val display=service.resources.displayMetrics
+  val targets=snap.exactClickable(label).filter{
+   it.rect.width()>=display.widthPixels*55/100 &&
+    it.rect.height() in 90..230 && it.rect.centerY()>display.heightPixels*65/100
+  }.distinctBy{it.rect.toShortString()}
+  return Decision("SINGLE_RECEIVE",label,"SINGLE_RECEIVE:$label",
+   targets.singleOrNull(),"QA：追加広告を開かず結果画面を処理／候補=${targets.size}")
+ }
+
  private fun choose(snap:Snapshot):Decision{
   if(mapPhase!=MapStockPolicy.Phase.OFF){
    val map=mapDecision(snap)
@@ -1158,21 +1168,14 @@ class AutoFlow(
     skip.singleOrNull(),"『使わない』だけを押す／候補=${skip.size}")
   }
   if(snap.has("ガチャWチャンスに挑戦")){
+   if(singleMove!=null)return singleMoveResult(snap,"閉じる")
    val hits=snap.exactClickable("ガチャWチャンスに挑戦")
    return Decision("W_CHANCE","Wチャンス","W_CHANCE",hits.singleOrNull(),
     "『ガチャWチャンスに挑戦』候補=${hits.size}")
   }
   val retryLabel=RewardAdPolicy.retryLabel(n.filter{it.node.isVisibleToUser}.flatMap{listOf(it.text,it.desc)})
   if(retryLabel!=null){
-   if(singleMove!=null){
-    val receive=snap.exactClickable("このまま受け取る").filter{
-     it.rect.width()>=service.resources.displayMetrics.widthPixels*55/100 &&
-      it.rect.height() in 90..230 &&
-      it.rect.centerY()>service.resources.displayMetrics.heightPixels*65/100
-    }.distinctBy{it.rect.toShortString()}
-    return Decision("SINGLE_RECEIVE","このまま受け取る","SINGLE_RECEIVE",
-     receive.singleOrNull(),"QA：再チャレンジせず受け取り／候補=${receive.size}")
-   }
+   if(singleMove!=null)return singleMoveResult(snap,"このまま受け取る")
    val captions=n.filter{it.node.isVisibleToUser && (it.text.trim()==retryLabel || it.desc.trim()==retryLabel)}
    val hits=n.filter{button->button.canPress && captions.any{
     button.rect.contains(it.rect.centerX(),it.rect.centerY())
