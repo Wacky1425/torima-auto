@@ -66,7 +66,8 @@ internal class CollectionRunStore(private val ctx:Context){
  fun begin(
   taskId:String=CollectionTaskPolicy.TASK_ID,
   taskName:String=CollectionTaskPolicy.TASK_TITLE,
-  scope:String="移動タンクの残回数と報酬取得確認"
+  scope:String="移動タンクの残回数と報酬取得確認",
+  budgetMs:Long=CollectionTaskPolicy.BUDGET_MS
  ){
   val previous=json(pref(ctx).getString(ACTIVE,null))
   if(previous!=null && previous.optString("status")=="RUNNING"){
@@ -82,7 +83,7 @@ internal class CollectionRunStore(private val ctx:Context){
    put("scope",scope)
    put("status","RUNNING")
    put("startedAt",now)
-   put("budgetMs",CollectionTaskPolicy.BUDGET_MS)
+   put("budgetMs",budgetMs)
    put("initialRemaining",-1)
    put("lastRemaining",-1)
    put("observedDecrements",0)
@@ -103,7 +104,7 @@ internal class CollectionRunStore(private val ctx:Context){
  fun budgetExceeded():Boolean{
   val run=current?:return false
   return isActive() && startedElapsed>0L &&
-   SystemClock.elapsedRealtime()-startedElapsed>=CollectionTaskPolicy.BUDGET_MS
+   SystemClock.elapsedRealtime()-startedElapsed>=run.optLong("budgetMs",CollectionTaskPolicy.BUDGET_MS)
  }
  fun observeHome(remaining:Int,now:Long):Boolean{
   val run=current?:return false

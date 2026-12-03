@@ -43,6 +43,7 @@ class AutoFlow(
  private var mapReturnVerified=false
  private var rewardPhase=RewardTabPolicy.Phase.MOVE
  private var runStartedElapsed=0L
+ private var singleMove:CollectionTaskPolicy.SingleMove?=null
  private var emptyHomeSince=0L
  private var emptyHomeReads=0
  private var tabSwitchStartedAt=0L
@@ -338,8 +339,17 @@ class AutoFlow(
   deferredHomeSince=0L
  }
  fun isRunning():Boolean=running
- fun start():String{
+ fun start(oneMove:Boolean=false):String{
   if(running)return "自動操作はすでに実行中です。"
+  singleMove=null
+  if(oneMove){
+   val snap=readCurrent()
+   val remaining=if(snap!=null && activePackage()==TARGET && rewardHomeLayout(snap) &&
+    !blockedRewardObservation(snap) && selectedRewardTab(snap)==RewardTabPolicy.Tab.MOVE)
+    currentRemaining(snap) else null
+   if(remaining==null || remaining<=0)return "移動画面で残り回数を確認できる状態から開始してください"
+   singleMove=CollectionTaskPolicy.SingleMove(remaining)
+  }
   running=true
   generation++
   steps=0
@@ -385,8 +395,10 @@ class AutoFlow(
   resetBadgeInspection()
   HomeRecoveryJournal.begin(service)
   HomeTrialJournal.beginRun(service)
-  collection.begin()
-  update("起動中：移動タンク→歩数→マップ赤丸確認の順に動画回収（全体上限3時間）。学習ルール${LearnedActions.count(service)}件も照合")
+  if(oneMove)collection.begin(budgetMs=CollectionTaskPolicy.SINGLE_MOVE_BUDGET_MS)
+  else collection.begin()
+  if(oneMove)update("QA：移動タンク1回の回収を検証（上限110秒）")
+  else update("起動中：移動タンク→歩数→マップ赤丸確認の順に動画回収（全体上限3時間）。学習ルール${LearnedActions.count(service)}件も照合")
   h.postDelayed(poll,450)
   return "自動操作を開始しました。不明な画面では一切タップしません。"
  }
@@ -1632,6 +1644,10 @@ class AutoFlow(
   * settings screen produces a logged soft relaunch rather than blind taps.
   */
  private fun recoverStalledHome(now:Long):Boolean{
+  if(singleMove!=null){
+   stopWithReason("QA：HOMEの再起動操作に入る前に停止")
+   return true
+  }
   if(homeRecoveryActive)return true
   if(homeRecoveryAttempts>=HomeRecoveryPolicy.MAX_RECOVERIES_PER_RUN)return false
   val last=homeLastTrial?.id ?: "NONE"
@@ -2667,6 +2683,16 @@ class AutoFlow(
   if(!running)return
   try {
    val now=SystemClock.elapsedRealtime()
+   if(singleMove!=null){
+    if(now-runStartedElapsed>=CollectionTaskPolicy.SINGLE_MOVE_BUDGET_MS){
+     stopWithReason("QA：110秒以内に移動1回の完了を確認できず停止")
+     return
+    }
+    if(activePackage()!=TARGET){
+     stopWithReason("QA：トリマ以外の画面に移動したため停止")
+     return
+    }
+   }
    if(collection.budgetExceeded() ||
     (runStartedElapsed>0L &&
      now-runStartedElapsed>=CollectionTaskPolicy.BUDGET_MS)){
@@ -2696,8 +2722,39 @@ class AutoFlow(
     return
    }
    val main=mainScreen(snapshot)
+   singleMove?.let{limit->
+    val moveHome=rewardHomeLayout(snapshot) && !blockedRewardObservation(snapshot) &&
+     selectedRewardTab(snapshot)==RewardTabPolicy.Tab.MOVE
+    val remaining=if(moveHome)currentRemaining(snapshot) else null
+    when(limit.observe(moveHome,remaining)){
+     CollectionTaskPolicy.SingleMove.Result.COMPLETE->{
+      collection.observeHome(requireNotNull(remaining),now)
+      val reason="QA：移動1回の回収を確認"
+      collection.finish("COMPLETED",reason)
+      HomeTrialJournal.endRun(service,"COMPLETED",reason)
+      stop()
+      update(reason)
+      return
+     }
+     CollectionTaskPolicy.SingleMove.Result.WAIT->{
+      update("QA：移動画面の残回数更新を待機。次の動画は開きません")
+      next(850L)
+      return
+     }
+     CollectionTaskPolicy.SingleMove.Result.STOP->{
+      stopWithReason("QA：移動1回の範囲を確認できず停止")
+      return
+     }
+     CollectionTaskPolicy.SingleMove.Result.PROCEED->Unit
+    }
+    if(main.screen==MainScreenPolicy.Screen.MAP ||
+     (rewardHomeLayout(snapshot) && !blockedRewardObservation(snapshot) && !moveHome)){
+     stopWithReason("QA：移動以外の回収画面に入ったため停止")
+     return
+    }
+   }
    // Starting on MAP must work even when the header/navigation expose no selection nodes.
-   if(mapPhase==MapStockPolicy.Phase.OFF && main.screen==MainScreenPolicy.Screen.UNKNOWN &&
+   if(singleMove==null && mapPhase==MapStockPolicy.Phase.OFF && main.screen==MainScreenPolicy.Screen.UNKNOWN &&
     !videoAdSessionActive && gachaPhase==GachaSafety.Phase.NONE){
     val bottom=snapshot.nodes.filter{it.node.isVisibleToUser &&
      it.rect.centerY()>service.resources.displayMetrics.heightPixels*85/100}

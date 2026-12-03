@@ -329,7 +329,7 @@ class PowlAccessibilityService:AccessibilityService(){
   return msg
  }
  fun isAutomaticOperationRunning():Boolean=autoFlow.isRunning()
- fun startAutomaticOperation():String {
+ fun startAutomaticOperation(oneMove:Boolean=false):String {
   if(manualRecorder.busy)return "手動記録を保存してから自動操作を開始してください"
   if(operationReporter.active)return "操作の報告を保存または中止してから開始してください"
   if(manualHomeComparison.isActive())
@@ -340,7 +340,7 @@ class PowlAccessibilityService:AccessibilityService(){
    report=shown
    return shown
   }
-  val message=autoFlow.start()
+  val message=autoFlow.start(oneMove)
   report=message
   return message
  }

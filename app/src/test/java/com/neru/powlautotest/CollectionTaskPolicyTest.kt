@@ -24,6 +24,21 @@ class CollectionTaskPolicyTest {
   assertTrue(CollectionTaskPolicy.zeroVerified(10_000L,11_800L,2))
   assertFalse(CollectionTaskPolicy.zeroVerified(0L,90_000L,100))
  }
+ @Test fun singleMoveWaitsWithoutOpeningAnotherVideoOnReturn(){
+  val limit=CollectionTaskPolicy.SingleMove(10)
+  assertEquals(CollectionTaskPolicy.SingleMove.Result.PROCEED,limit.observe(true,10))
+  assertEquals(CollectionTaskPolicy.SingleMove.Result.PROCEED,limit.observe(false,null))
+  assertEquals(CollectionTaskPolicy.SingleMove.Result.WAIT,limit.observe(true,10))
+  assertEquals(CollectionTaskPolicy.SingleMove.Result.WAIT,limit.observe(true,null))
+  assertEquals(CollectionTaskPolicy.SingleMove.Result.COMPLETE,limit.observe(true,9))
+ }
+ @Test fun singleMoveStopsWhenTheCountChangesUnexpectedly(){
+  val limit=CollectionTaskPolicy.SingleMove(10)
+  assertEquals(CollectionTaskPolicy.SingleMove.Result.STOP,limit.observe(true,9))
+  limit.observe(false,null)
+  assertEquals(CollectionTaskPolicy.SingleMove.Result.STOP,limit.observe(true,8))
+  assertEquals(CollectionTaskPolicy.SingleMove.Result.STOP,limit.observe(true,11))
+ }
  @Test fun defaultBudgetIsThreeHours(){
   assertEquals(10_800_000L,CollectionTaskPolicy.BUDGET_MS)
  }

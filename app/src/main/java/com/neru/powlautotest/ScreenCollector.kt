@@ -348,6 +348,9 @@ class ScreenCollector(private val service:PowlAccessibilityService) {
     orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL
    }
    diagnostics.addView(control("手動比較"){updateAutoStatus(service.startManualHomeComparison())})
+   if(service.packageName=="com.neru.powlautotest.qa"){
+    diagnostics.addView(control("移動1回（QA）"){updateAutoStatus(service.startAutomaticOperation(oneMove=true))})
+   }
    extras.addView(diagnostics)
    panel.addView(extras)
    bindDrag(panel)
