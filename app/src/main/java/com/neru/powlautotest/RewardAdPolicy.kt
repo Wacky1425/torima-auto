@@ -13,6 +13,14 @@ internal object RewardAdPolicy {
    "mys-wrapper" in parts && "application-canvas" in parts &&
    ("playable-container" in parts || "playable-with-exit-no-banner" in parts)
  }
+ fun ticketDeclineButton(description:String,left:Int,top:Int,right:Int,bottom:Int):Boolean{
+  if(left !in 70..160 || right !in 940..1010)return false
+  return when(description.trim()){
+   "使わない" -> top in 1500..1650
+   "使わない（動画を見る）" -> top in 1480..1650 && bottom-top in 90..180
+   else -> false
+  }
+ }
  fun isSkipLabel(value:String)=value.trim().lowercase() in setOf("skip","スキップ",">>","≫")
  fun combinedCloseOrSkipId(value:String)=
   value.substringAfterLast('/').substringAfterLast(':').lowercase()=="close-or-skip-button"

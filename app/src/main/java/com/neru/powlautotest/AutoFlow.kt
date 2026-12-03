@@ -1140,9 +1140,8 @@ class AutoFlow(
     safeClose.singleOrNull(),"共有ボタンは押さない／閉じる候補=${safeClose.size}")
   }
   if(snap.has("動画スキップ") && snap.has("持っている枚数")){
-   val skip=n.filter{it.canPress && it.desc.trim()=="使わない" &&
-     it.rect.left in 70..160 && it.rect.right in 940..1010 &&
-     it.rect.top in 1500..1650}
+   val skip=n.filter{it.canPress && RewardAdPolicy.ticketDeclineButton(
+    it.desc,it.rect.left,it.rect.top,it.rect.right,it.rect.bottom)}
    return Decision("SKIP_NO","スキップ券を使わない","SKIP_NO",
     skip.singleOrNull(),"『使わない』だけを押す／候補=${skip.size}")
   }

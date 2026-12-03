@@ -3,6 +3,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RewardAdPolicyTest {
+ @Test fun recognizesTicketDeclineOnCurrentAndOlderDialogs(){
+  assertTrue(RewardAdPolicy.ticketDeclineButton("使わない（動画を見る）",102,1492,978,1648))
+  assertTrue(RewardAdPolicy.ticketDeclineButton("使わない",102,1510,978,1666))
+ }
+ @Test fun rejectsTicketConsumptionAndOtherControls(){
+  assertFalse(RewardAdPolicy.ticketDeclineButton("１を使う（動画スキップ）",102,1288,978,1444))
+  assertFalse(RewardAdPolicy.ticketDeclineButton("１を使う",102,1492,978,1648))
+  assertFalse(RewardAdPolicy.ticketDeclineButton("明日まで使わない",306,1696,774,1770))
+  assertFalse(RewardAdPolicy.ticketDeclineButton("使わない（動画を見る）",102,1288,978,1444))
+  assertFalse(RewardAdPolicy.ticketDeclineButton("使わない（動画を見る）",276,1529,804,1599))
+ }
  @Test fun acceptsNewRetryCaptionButNeverTicketOrAdText(){
   assertEquals("ガチャに再チャレンジ",RewardAdPolicy.retryLabel(listOf("ガチャに再チャレンジ","このまま受け取る")))
   assertEquals("動画を見て再チャレンジ",RewardAdPolicy.retryLabel(listOf("動画を見て再チャレンジ")))
