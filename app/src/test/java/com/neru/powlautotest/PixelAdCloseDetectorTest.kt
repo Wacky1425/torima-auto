@@ -44,6 +44,12 @@ class PixelAdCloseDetectorTest {
   }
   assertTrue(PixelAdCloseDetector.detectCornerXs(pixels,w,h).isEmpty())
  }
+ @Test fun permitsConfirmedLeftXButNotLeftSkipOrRightMarkerAtLeft(){
+  assertTrue(AdCornerPolicy.pointAllowed("X","top-left",445,18,18,w,h))
+  assertFalse(AdCornerPolicy.pointAllowed("SKIP","top-left",445,18,18,w,h))
+  assertFalse(AdCornerPolicy.pointAllowed("X","top-right",445,18,18,w,h))
+  assertTrue(AdCornerPolicy.pointAllowed("SKIP","top-right",445,476,148,w,h))
+ }
  @Test fun ignoresHomeBadgeAndBottomGachaX(){
   assertNull(PixelAdCloseDetector.detectWhiteX(drawX(435,90),w,h))
   assertNull(PixelAdCloseDetector.detectWhiteX(drawX(490,1070),w,h))

@@ -289,17 +289,18 @@ class AutoFlow(
   if(now-liveVisualAt>2_800L || liveVisualCount<2 ||
    now-liveVisualSince<requiredMs)return null
   val proven=trustedAdEvidence(snap)!=null
-  val screenshotProven=marker.kind=="X" && marker.score>=445 &&
+  val screenshotProven=marker.kind in listOf("X","SKIP") && marker.score>=445 &&
    videoAdSessionActive &&
    !StableAdClosePolicy.hasGachaOrLoadingText(
     snap.nodes.filter{it.node.isVisibleToUser}.flatMap{listOf(it.text,it.desc)})
   if(!proven && !screenshotProven)return null
   val x=marker.x;val y=marker.y
   val point=if(marker.kind=="NEXT")Point(x-30,y) else Point(x,y)
-  val kind=if(marker.kind=="NEXT")"AD_VISUAL_NEXT" else "AD_VISUAL_X"
-  return Decision(kind,"画像検出：${if(marker.kind=="NEXT")"進む二重矢印" else "×"}",
+  val kind=if(marker.kind=="X")"AD_VISUAL_X" else "AD_VISUAL_NEXT"
+  val label=when(marker.kind){"NEXT"->"進む二重矢印";"SKIP"->"Skip";else->"×"}
+  return Decision(kind,"画像検出：$label",
    "$kind:${point.x},${point.y}",null,
-   "画像2枚の同じ位置に×／score=${marker.score}／広告SDK=$proven／動画経路=$videoAdSessionActive",
+   "画像2枚の同じ位置に$label／score=${marker.score}／広告SDK=$proven／動画経路=$videoAdSessionActive",
    point)
  }
  /**
@@ -671,11 +672,12 @@ class AutoFlow(
     visualLearnedCount>=2 && visualLearned?.id!=null &&
     SystemClock.elapsedRealtime()-visualLearnedAt<3_000L)
     "USER_TAUGHT_VISUAL_AD_BUTTON" else
-   if(decision.kind=="AD_VISUAL_X" && videoAdSessionActive &&
+   if((decision.kind=="AD_VISUAL_X" ||
+    decision.kind=="AD_VISUAL_NEXT" && liveVisual?.kind=="SKIP") && videoAdSessionActive &&
     liveVisual?.score?.let{it>=445}==true && liveVisualCount>=2 &&
     !StableAdClosePolicy.hasGachaOrLoadingText(
      snap.nodes.filter{it.node.isVisibleToUser}.flatMap{listOf(it.text,it.desc)}))
-    "PIXEL_X_IN_CONFIRMED_VIDEO_FLOW" else null
+    "PIXEL_DISMISS_IN_CONFIRMED_VIDEO_FLOW" else null
 
  private fun registeredLearnedCloseTrusted(decision:Decision,snapshot:Snapshot):Boolean{
   val gachaUiVisible=listOf("カードを1枚選んでください","ガチャWチャンスに挑戦",
@@ -1356,6 +1358,7 @@ class AutoFlow(
     "AD_CLOSE:$counter:${close.first().desc.trim()}:${close.first().rect.toShortString()}",
     close.singleOrNull(),"閉じる候補=${close.size}")
   }
+  if(liveVisual?.kind=="SKIP")visualOverlayDecision(snap)?.let{return it}
   visualLearnedDecision(snap)?.let{return it}
   visualOverlayDecision(snap)?.let{return it}
   if(snap.count<=2){
@@ -2897,7 +2900,8 @@ class AutoFlow(
    if(initial.kind=="HOME_WAIT" && main.screen==MainScreenPolicy.Screen.HOME &&
     !blockedRewardUi(snapshot) && rewardPhase==RewardTabPolicy.Phase.MOVE)probeHomeReward(now)
    if(initial.kind in listOf("UNKNOWN","OPAQUE"))handleReportedRetry(snapshot,now)
-   if(!requiresVisibleLearnedX(initial) && (gachaPhase==GachaSafety.Phase.AWAIT_REWARD ||
+   if((!requiresVisibleLearnedX(initial) || videoAdSessionActive && initial.kind=="LEARNED_VISUAL") &&
+    (gachaPhase==GachaSafety.Phase.AWAIT_REWARD ||
     initial.kind in listOf("UNKNOWN","OPAQUE","AD_VISUAL_X","AD_VISUAL_NEXT") ||
    (VisualLearnedActions.count(service)>0 &&
      (videoAdSessionActive || initial.kind in listOf("AD_CLOSE","AD_SKIP",
@@ -3082,8 +3086,8 @@ class AutoFlow(
       (point.x>=width*57/100 || point.x<=width*21/100)
      else kind=="BOTTOM_AD_CLOSE" && point!=null &&
       point.y in (height*72/100)..(height*96/100)
-    }else point!=null && point.x in (width*72/100)..width &&
-     point.y in 0..(height*18/100)
+    }else liveVisual?.let{AdCornerPolicy.pointAllowed(it.kind,it.region,it.score,
+     point.x,point.y,width,height)}==true
     if(!permitted){
      stopWithReason("画像候補が画面上部の許可領域外。停止")
      return

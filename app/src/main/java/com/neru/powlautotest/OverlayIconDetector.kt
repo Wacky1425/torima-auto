@@ -25,7 +25,22 @@ internal object OverlayIconDetector {
   return (r*30+g*59+b*11)/100
  }
  fun detect(pixels:IntArray,width:Int,height:Int):List<Marker> =
-  detectRegion(pixels,width,height,false)
+  detectRegion(pixels,width,height,false) + listOfNotNull(detectRewardSkip(pixels,width,height))
+
+ private fun detectRewardSkip(pixels:IntArray,width:Int,height:Int):Marker? {
+  if(width!=540 || height<950 || pixels.size!=width*height)return null
+  fun bright(x:Int,y:Int)=lum(pixels[y*width+x])>=205
+  fun dark(x:Int,y:Int)=lum(pixels[y*width+x])<=120
+  // The observed end card draws a white filled triangle and detached bar.
+  for(y in height*11/100..height*14/100)for(x in width*86/100..width*88/100){
+   val bar=x+18
+   if(listOf(x to y-6,x to y+6,x+11 to y,bar to y-7,bar to y,bar to y+7)
+     .all{(xx,yy)->bright(xx,yy)} &&
+    listOf(x+9 to y-7,x+9 to y+7,bar-3 to y-5,bar-3 to y+5,bar+4 to y)
+     .all{(xx,yy)->dark(xx,yy)})return Marker("SKIP",x+8,y,445,"top-right")
+  }
+  return null
+ }
  fun skipVisibleAt(pixels:IntArray,width:Int,height:Int,x:Int,y:Int):Boolean =
   detectRegion(pixels,width,height,x<width/2).any{
    it.kind=="NEXT" && abs(it.x-x)<=24 && abs(it.y-y)<=22
