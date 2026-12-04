@@ -23,7 +23,25 @@ internal object PixelAdCloseDetector {
   val mirrored=IntArray(pixels.size){i->pixels[(i/width)*width+width-1-i%width]}
   val right=detectWhiteX(pixels,width,height)?.let{it to "top-right"}
   val left=detectWhiteX(mirrored,width,height)?.let{it.copy(x=width-1-it.x) to "top-left"}
-  return listOfNotNull(right,left)
+  val edge = detectDarkEdgeX(pixels,width)?.let{it to "top-left"}
+  return listOfNotNull(right,left,edge)
+ }
+ // This SDK draws a dark X inside a circle flush with both screen edges.
+ private fun detectDarkEdgeX(pixels:IntArray,width:Int):Hit? {
+  fun gray(x:Int,y:Int):Int {
+   val c=pixels[y*width+x]
+   return ((c ushr 16 and 255)*30+(c ushr 8 and 255)*59+(c and 255)*11)/100
+  }
+  val center=width*37/1080
+  val radius=width*12/1080
+  for(y in center-2..center+2)for(x in center-2..center+2){
+   val ink=maxOf(gray(x,y),gray(x-radius,y-radius),gray(x+radius,y-radius),
+    gray(x-radius,y+radius),gray(x+radius,y+radius))
+   val background=minOf(gray(x-radius,y),gray(x+radius,y),gray(x,y-radius),gray(x,y+radius))
+   if(ink<=90 && background-ink>=90 && gray(x/2,y)-gray(1,y)>=90 &&
+    gray(x,y/2)-gray(x,1)>=90)return Hit(x,y,445)
+  }
+  return null
  }
  fun detectWhiteX(pixels:IntArray,width:Int,height:Int):Hit?{
   if(width<300 || height<450 || pixels.size!=width*height)return null

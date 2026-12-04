@@ -28,6 +28,22 @@ class PixelAdCloseDetectorTest {
  @Test fun detectsBlackFullscreenX(){
   assertNotNull(PixelAdCloseDetector.detectWhiteX(drawX(514,80),w,h))
  }
+ @Test fun distinguishesDarkEdgeCloseFromPlayAndBar(){
+  val pixels=IntArray(w*h){white}
+  for(y in 0..36)for(x in 0..36){
+   val r=(x-18)*(x-18)+(y-18)*(y-18)
+   if(r in 256..361)pixels[y*w+x]=black
+  }
+  for(d in -7..7){
+   pixels[(18+d)*w+18+d]=black
+   pixels[(18+d)*w+18-d]=black
+  }
+  assertTrue(PixelAdCloseDetector.detectCornerXs(pixels,w,h).any{it.second=="top-left"})
+  for(y in 10..26)for(x in 10..26){
+   pixels[y*w+x]=if(x in 23..25 || x in 11..20 && x-11<=8-kotlin.math.abs(y-18))black else white
+  }
+  assertTrue(PixelAdCloseDetector.detectCornerXs(pixels,w,h).isEmpty())
+ }
  @Test fun ignoresHomeBadgeAndBottomGachaX(){
   assertNull(PixelAdCloseDetector.detectWhiteX(drawX(435,90),w,h))
   assertNull(PixelAdCloseDetector.detectWhiteX(drawX(490,1070),w,h))
