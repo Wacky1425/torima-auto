@@ -293,15 +293,15 @@ class AutoFlow(
   if(now-liveVisualAt>2_800L || liveVisualCount<2 ||
    now-liveVisualSince<requiredMs)return null
   val proven=trustedAdEvidence(snap)!=null
-  val screenshotProven=marker.kind in listOf("X","SKIP") && marker.score>=445 &&
-   videoAdSessionActive &&
+  val screenshotProven=marker.score>=445 &&
+   (marker.kind=="META_SKIP" || videoAdSessionActive && marker.kind in listOf("X","SKIP")) &&
    !StableAdClosePolicy.hasGachaOrLoadingText(
     snap.nodes.filter{it.node.isVisibleToUser}.flatMap{listOf(it.text,it.desc)})
   if(!proven && !screenshotProven)return null
   val x=marker.x;val y=marker.y
   val point=if(marker.kind=="NEXT")Point(x-30,y) else Point(x,y)
   val kind=if(marker.kind=="X")"AD_VISUAL_X" else "AD_VISUAL_NEXT"
-  val label=when(marker.kind){"NEXT"->"進む二重矢印";"SKIP"->"Skip";else->"×"}
+  val label=when(marker.kind){"NEXT"->"進む二重矢印";"SKIP","META_SKIP"->"Skip";else->"×"}
   return Decision(kind,"画像検出：$label",
    "$kind:${point.x},${point.y}",null,
    "画像2枚の同じ位置に$label／score=${marker.score}／広告SDK=$proven／動画経路=$videoAdSessionActive",
@@ -676,8 +676,9 @@ class AutoFlow(
     visualLearnedCount>=2 && visualLearned?.id!=null &&
     SystemClock.elapsedRealtime()-visualLearnedAt<3_000L)
     "USER_TAUGHT_VISUAL_AD_BUTTON" else
-   if((decision.kind=="AD_VISUAL_X" ||
-    decision.kind=="AD_VISUAL_NEXT" && liveVisual?.kind=="SKIP") && videoAdSessionActive &&
+   if((videoAdSessionActive && (decision.kind=="AD_VISUAL_X" ||
+    decision.kind=="AD_VISUAL_NEXT" && liveVisual?.kind=="SKIP") ||
+    decision.kind=="AD_VISUAL_NEXT" && liveVisual?.kind=="META_SKIP") &&
     liveVisual?.score?.let{it>=445}==true && liveVisualCount>=2 &&
     !StableAdClosePolicy.hasGachaOrLoadingText(
      snap.nodes.filter{it.node.isVisibleToUser}.flatMap{listOf(it.text,it.desc)}))
@@ -1307,7 +1308,8 @@ class AutoFlow(
    return Decision("HOME_WAIT","HOME／紫ボタンを画像で確認中","HOME_WAIT:MAIN_SCREEN",null,
     "上下のHOME表示を確認。現在の紫ボタンを画像で確認 ${homeImageReads}/2枚／残り=${currentRemaining(snap)}")
   }
-  if(videoAdSessionActive && (liveVisual?.score?:0)>=445 && !blockedRewardUi(snap)){
+  if((videoAdSessionActive || liveVisual?.kind=="META_SKIP") &&
+   (liveVisual?.score?:0)>=445 && !blockedRewardUi(snap)){
    visualOverlayDecision(snap)?.let{return it}
   }
   val skipTargets=currentSkipTargets(snap)
@@ -3123,6 +3125,7 @@ class AutoFlow(
      postAdNextKind=""
      postAdNextSince=0L
     }
+    if(decision.kind=="AD_VISUAL_NEXT" && liveVisual?.kind=="META_SKIP")videoAdSessionActive=true
     liveVisual=null
     liveVisualCount=0
     val safeBounds=Rect(point.x-30,point.y-30,point.x+31,point.y+31)

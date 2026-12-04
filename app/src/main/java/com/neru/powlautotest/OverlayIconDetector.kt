@@ -31,13 +31,29 @@ internal object OverlayIconDetector {
   if(width!=540 || height<950 || pixels.size!=width*height)return null
   fun bright(x:Int,y:Int)=lum(pixels[y*width+x])>=205
   fun dark(x:Int,y:Int)=lum(pixels[y*width+x])<=120
+  val badgeX=width*89/100
+  val badgeY=height*963/1000
+  val attributionBadge=(badgeY-8..badgeY+8).sumOf{y->
+   (badgeX-12..badgeX+7).count{x->
+    val color=pixels[y*width+x]
+    val red=color ushr 16 and 255
+    val green=color ushr 8 and 255
+    val blue=color and 255
+    red<125 && green-red>45 && blue-red>45
+   }
+  }>=12 && lum(pixels[(badgeY-7)*width+badgeX-7])>=180 &&
+   lum(pixels[(badgeY+7)*width+badgeX-7])>=180
   // The observed end card draws a white filled triangle and detached bar.
   for(y in height*11/100..height*14/100)for(x in width*86/100..width*88/100){
    val bar=x+18
    if(listOf(x to y-6,x to y+6,x+11 to y,bar to y-7,bar to y,bar to y+7)
      .all{(xx,yy)->bright(xx,yy)} &&
     listOf(x+9 to y-7,x+9 to y+7,bar-3 to y-5,bar-3 to y+5,bar+4 to y)
-     .all{(xx,yy)->dark(xx,yy)})return Marker("SKIP",x+8,y,445,"top-right")
+     .all{(xx,yy)->dark(xx,yy)}){
+    val captionInk=(y-8..y+8).sumOf{yy->(x-58..x-22).count{xx->bright(xx,yy)}}
+    val kind=if(attributionBadge && captionInk>=45 && dark(x-13,y))"META_SKIP" else "SKIP"
+    return Marker(kind,x+8,y,445,"top-right")
+   }
   }
   return null
  }
