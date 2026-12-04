@@ -67,7 +67,7 @@ class PowlAccessibilityService:AccessibilityService(){
  internal fun probeHomeReward(onDone:(HomeRewardDetector.Box?)->Unit){
   imageDiagnostics.probeHomeReward(onDone)
  }
- internal fun probeLearnedX(x:Int,y:Int,allowLocalX:Boolean,allowSkip:Boolean,onDone:(Boolean?,VisualLearnedActions.Match?)->Unit){
+ internal fun probeLearnedX(x:Int,y:Int,allowLocalX:Boolean,allowSkip:Boolean,onDone:(Boolean?,VisualLearnedActions.Match?,List<OverlayIconDetector.Marker>?)->Unit){
   imageDiagnostics.probeLearnedX(x,y,allowLocalX,allowSkip,onDone)
  }
  internal fun matchVisualLearning(pixels:IntArray,width:Int,height:Int,allowLocalX:Boolean):

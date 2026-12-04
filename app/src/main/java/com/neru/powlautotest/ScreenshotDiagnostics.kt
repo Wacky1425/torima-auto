@@ -193,12 +193,7 @@ internal class ScreenshotDiagnostics(private val service:PowlAccessibilityServic
      val pixels=IntArray(width*height)
      small.getPixels(pixels,0,width,0,0,width,height)
      if(small!==image)small.recycle()
-     val fromNodesOrComponents=OverlayIconDetector.detect(pixels,width,height)
-     val pixelXs=PixelAdCloseDetector.detectCornerXs(pixels,width,height)
-      .map{(hit,region)->OverlayIconDetector.Marker("X",hit.x,hit.y,hit.score,region)}
-     val markers=(fromNodesOrComponents+pixelXs)
-      .groupBy{it.kind+":"+it.region}.values.mapNotNull{group->group.maxByOrNull{it.score}}
-      .map{it.copy(x=it.x*image.width/width,y=it.y*image.height/height)}
+     val markers=overlayMarkers(pixels,width,height,image)
      val learned=service.matchVisualLearning(pixels,width,height,allowLocalX)?.let{
       it.copy(x=it.x*image.width/width,y=it.y*image.height/height)
      }
@@ -360,12 +355,22 @@ internal class ScreenshotDiagnostics(private val service:PowlAccessibilityServic
  }
 
  /** A local before-input glyph check. It never clicks, saves, or trusts scene identity. */
- fun probeLearnedX(x:Int,y:Int,allowLocalX:Boolean,allowSkip:Boolean,done:(Boolean?,VisualLearnedActions.Match?)->Unit){
+ private fun overlayMarkers(pixels:IntArray,width:Int,height:Int,image:Bitmap):List<OverlayIconDetector.Marker>{
+  val components=OverlayIconDetector.detect(pixels,width,height)
+  val pixelXs=PixelAdCloseDetector.detectCornerXs(pixels,width,height)
+   .map{(hit,region)->OverlayIconDetector.Marker("X",hit.x,hit.y,hit.score,region)}
+  return (components+pixelXs).groupBy{it.kind+":"+it.region}.values
+   .mapNotNull{group->group.maxByOrNull{it.score}}
+   .map{it.copy(x=it.x*image.width/width,y=it.y*image.height/height)}
+ }
+
+ fun probeLearnedX(x:Int,y:Int,allowLocalX:Boolean,allowSkip:Boolean,
+  done:(Boolean?,VisualLearnedActions.Match?,List<OverlayIconDetector.Marker>?)->Unit){
   val now=SystemClock.elapsedRealtime()
-  if(cleanReserved() || !captureSchedule.allowProbe() || now-lastProbeRequest<1_300L){done(null,null);return}
+  if(cleanReserved() || !captureSchedule.allowProbe() || now-lastProbeRequest<1_300L){done(null,null,null);return}
   lastProbeRequest=now
   captureWithoutControlBar{bitmap,_->
-   if(bitmap==null){done(null,null);return@captureWithoutControlBar}
+   if(bitmap==null){done(null,null,null);return@captureWithoutControlBar}
    val result=try{
     val w=540;val h=(bitmap.height.toLong()*w/bitmap.width).toInt()
     val small=Bitmap.createScaledBitmap(bitmap,w,h,true)
@@ -373,11 +378,12 @@ internal class ScreenshotDiagnostics(private val service:PowlAccessibilityServic
      val pixels=IntArray(w*h);small.getPixels(pixels,0,w,0,0,w,h)
      val visible=SkipGlyphPresence.dismissVisible(pixels,w,h,x*w/bitmap.width,y*h/bitmap.height,allowSkip)
      val joinedSkip=allowSkip && !visible && nativeJoinedSkip(bitmap,x,y)
-     Pair(visible || joinedSkip,
-      service.matchVisualLearning(pixels,w,h,allowLocalX)?.let{it.copy(x=it.x*bitmap.width/w,y=it.y*bitmap.height/h)})
+     Triple(visible || joinedSkip,
+      service.matchVisualLearning(pixels,w,h,allowLocalX)?.let{it.copy(x=it.x*bitmap.width/w,y=it.y*bitmap.height/h)},
+      overlayMarkers(pixels,w,h,bitmap))
     }finally{if(small!==bitmap)small.recycle()}
    }catch(_:Exception){null}finally{bitmap.recycle()}
-   done(result?.first,result?.second)
+   done(result?.first,result?.second,result?.third)
   }
  }
 

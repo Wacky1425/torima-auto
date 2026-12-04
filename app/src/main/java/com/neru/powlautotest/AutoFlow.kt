@@ -234,6 +234,11 @@ class AutoFlow(
    }
    visualLearned=learnedMatch
    visualLearnedAt=stamp
+   observeLiveMarkers(markers)
+  }
+ }
+ private fun observeLiveMarkers(markers:List<OverlayIconDetector.Marker>?){
+   if(markers==null)return
    val candidate=markers.orEmpty().filter{AdCornerPolicy.accepted(it.kind,it.region,it.score)}
     .maxByOrNull{it.score}
    val old=liveVisual
@@ -246,7 +251,6 @@ class AutoFlow(
     liveVisualSince=SystemClock.elapsedRealtime()
    }
    liveVisual=candidate;liveVisualAt=SystemClock.elapsedRealtime()
-  }
  }
  /** TWO consecutive screenshots, local icon + surrounding scene, and
   * a known video-ad path. This is a LIVE learned action, not a saved photo.
@@ -1302,6 +1306,9 @@ class AutoFlow(
   if(mainScreen(snap).screen==MainScreenPolicy.Screen.HOME && !blockedRewardUi(snap)){
    return Decision("HOME_WAIT","HOME／紫ボタンを画像で確認中","HOME_WAIT:MAIN_SCREEN",null,
     "上下のHOME表示を確認。現在の紫ボタンを画像で確認 ${homeImageReads}/2枚／残り=${currentRemaining(snap)}")
+  }
+  if(videoAdSessionActive && (liveVisual?.score?:0)>=445 && !blockedRewardUi(snap)){
+   visualOverlayDecision(snap)?.let{return it}
   }
   val skipTargets=currentSkipTargets(snap)
   if(skipTargets.size==1){
@@ -2661,9 +2668,10 @@ class AutoFlow(
    learnedXPending=true;learnedXLastRequest=now
    val expected=generation
    val skip=mayProbeSkip(decision,snapshot,glyphPoint)
-   service.probeLearnedX(glyphPoint.x,glyphPoint.y,decision.kind=="LEARNED_VISUAL" && allowsMovingAdX(snapshot),skip){visible,freshMatch->
+   service.probeLearnedX(glyphPoint.x,glyphPoint.y,decision.kind=="LEARNED_VISUAL" && allowsMovingAdX(snapshot),skip){visible,freshMatch,markers->
     learnedXPending=false
     if(!running || generation!=expected || learnedXGate.key!=key)return@probeLearnedX
+    observeLiveMarkers(markers)
     // No frame is not evidence of disappearance (another capture may own the slot).
     // Preserve the last observation's original timestamp; never refresh it here.
     if(visible==null){learnedXNote="撮影待ち。図形の確認は未完了";next(900);return@probeLearnedX}
@@ -2900,7 +2908,7 @@ class AutoFlow(
    if(initial.kind=="HOME_WAIT" && main.screen==MainScreenPolicy.Screen.HOME &&
     !blockedRewardUi(snapshot) && rewardPhase==RewardTabPolicy.Phase.MOVE)probeHomeReward(now)
    if(initial.kind in listOf("UNKNOWN","OPAQUE"))handleReportedRetry(snapshot,now)
-   if((!requiresVisibleLearnedX(initial) || videoAdSessionActive && initial.kind=="LEARNED_VISUAL") &&
+   if(!requiresVisibleLearnedX(initial) &&
     (gachaPhase==GachaSafety.Phase.AWAIT_REWARD ||
     initial.kind in listOf("UNKNOWN","OPAQUE","AD_VISUAL_X","AD_VISUAL_NEXT") ||
    (VisualLearnedActions.count(service)>0 &&
