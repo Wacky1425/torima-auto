@@ -2698,9 +2698,23 @@ class AutoFlow(
 
  private fun isTorimaPromo(snap:Snapshot):Boolean{
   if(snap.packageName!=TARGET)return false
+  val containerId="$TARGET:id/com_braze_inappmessage_html"
+  val webViewId="$TARGET:id/com_braze_inappmessage_html_webview"
+  fun hasVisibleId(root:AccessibilityNodeInfo,id:String):Boolean=
+   root.findAccessibilityNodeInfosByViewId(id).orEmpty().any{
+    it.isVisibleToUser && it.packageName?.toString()==TARGET
+   }
+  fun matches(root:AccessibilityNodeInfo):Boolean=
+   root.packageName?.toString()==TARGET &&
+    hasVisibleId(root,containerId) && hasVisibleId(root,webViewId)
   val visibleIds=snap.nodes.filter{it.node.isVisibleToUser}.map{it.node.viewIdResourceName}.toSet()
-  return "$TARGET:id/com_braze_inappmessage_html" in visibleIds &&
-   "$TARGET:id/com_braze_inappmessage_html_webview" in visibleIds
+  if(containerId in visibleIds && webViewId in visibleIds)return true
+  // The app-open ad can temporarily take accessibility focus while the
+  // separate promo is still visually in front. Keep normal input paused.
+  return service.windows.orEmpty().any{window->
+   window.type==android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
+    window.root?.let(::matches)==true
+  }
  }
 
  private fun resetPromoClose(){
