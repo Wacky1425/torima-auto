@@ -44,6 +44,10 @@ class AutoFlow(
  private var rewardPhase=RewardTabPolicy.Phase.MOVE
  private var runStartedElapsed=0L
  private var singleMove:CollectionTaskPolicy.SingleMove?=null
+ private val promoCloseGate=LearnedXPresence.Gate()
+ private var promoProbePending=false
+ private var promoTappedAt=0L
+ private var promoPoint:Point?=null
  private var emptyHomeSince=0L
  private var emptyHomeReads=0
  private var tabSwitchStartedAt=0L
@@ -342,6 +346,7 @@ class AutoFlow(
  fun start(oneMove:Boolean=false):String{
   if(running)return "自動操作はすでに実行中です。"
   singleMove=null
+  resetPromoClose()
   if(oneMove){
    val snap=readCurrent()
    val remaining=if(snap!=null && activePackage()==TARGET && rewardHomeLayout(snap) &&
@@ -2691,6 +2696,79 @@ class AutoFlow(
   return false
  }
 
+ private fun isTorimaPromo(snap:Snapshot):Boolean{
+  if(snap.packageName!=TARGET)return false
+  val visibleIds=snap.nodes.filter{it.node.isVisibleToUser}.map{it.node.viewIdResourceName}.toSet()
+  return "$TARGET:id/com_braze_inappmessage_html" in visibleIds &&
+   "$TARGET:id/com_braze_inappmessage_html_webview" in visibleIds
+ }
+
+ private fun resetPromoClose(){
+  promoCloseGate.reset()
+  promoProbePending=false
+  promoTappedAt=0L
+  promoPoint=null
+ }
+
+ private fun handlePromoClose(snap:Snapshot,now:Long):Boolean{
+  if(!isTorimaPromo(snap)){
+   resetPromoClose()
+   return false
+  }
+  if(promoTappedAt>0L){
+   if(now-promoTappedAt>=5_000L)stopWithReason("トリマ内のお知らせが閉じたことを確認できず停止")
+   else next(900L)
+   return true
+  }
+  val scope="torima_braze"
+  promoCloseGate.expect(scope,now)
+  if(now-promoCloseGate.since>=12_000L){
+   stopWithReason("トリマ内のお知らせに安全に閉じられる×を確認できず停止")
+   return true
+  }
+  if(!promoProbePending){
+   promoProbePending=true
+   val expected=generation
+   service.captureNavigationFrame{image,_->
+    if(expected!=generation || !running){image?.recycle();return@captureNavigationFrame}
+    promoProbePending=false
+    if(image==null)return@captureNavigationFrame
+    val point=try{
+     val w=540;val h=image.height*w/image.width
+     val small=android.graphics.Bitmap.createScaledBitmap(image,w,h,true)
+     try{
+      val pixels=IntArray(w*h);small.getPixels(pixels,0,w,0,0,w,h)
+      TorimaPromoClosePolicy.find(pixels,w,h)?.let{Point(it.x*image.width/w,it.y*image.height/h)}
+     }finally{if(small!==image)small.recycle()}
+    }finally{image.recycle()}
+    val current=readCurrent()
+    val stamp=SystemClock.elapsedRealtime()
+    if(current==null || !isTorimaPromo(current))return@captureNavigationFrame
+    val previous=promoPoint
+    if(previous!=null && point!=null && kotlin.math.abs(previous.y-point.y)>6)
+     promoCloseGate.observe(scope,false,stamp)
+    promoPoint=point
+    promoCloseGate.observe(scope,point!=null,stamp)
+    if(point==null || !promoCloseGate.ready(scope,stamp))return@captureNavigationFrame
+    if(steps>=MAX_ACTIONS){stopWithReason("自動操作の回数上限に達しました");return@captureNavigationFrame}
+    promoTappedAt=stamp
+    steps++
+    service.prepareHomeTouch(point.x,point.y){ready,_->
+     if(!running || generation!=expected)return@prepareHomeTouch
+     val fresh=readCurrent()
+     if(!ready || fresh==null || !isTorimaPromo(fresh)){
+      stopWithReason("お知らせの×の入力前に画面を確認できず停止")
+      return@prepareHomeTouch
+     }
+     gestureTap(Rect(point.x-8,point.y-8,point.x+9,point.y+9),"トリマ内のお知らせの×",point=point)
+    }
+   }
+  }
+  update("トリマ内のお知らせの×を画像で照合中")
+  next(900L)
+  return true
+ }
+
  private fun check(){
   if(!running)return
   try {
@@ -2733,6 +2811,7 @@ class AutoFlow(
     next()
     return
    }
+   if(handlePromoClose(snapshot,now))return
    val main=mainScreen(snapshot)
    singleMove?.let{limit->
     val moveHome=rewardHomeLayout(snapshot) && !blockedRewardObservation(snapshot) &&
