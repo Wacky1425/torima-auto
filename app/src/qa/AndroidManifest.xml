@@ -3,6 +3,7 @@
     <application>
         <service android:name=".TorimaQueueService" android:enabled="@bool/neru_bridge_enabled" android:exported="true">
             <meta-data android:name="com.neru.powlautotest.qa.STEPS" android:value="true" />
+            <meta-data android:name="com.neru.powlautotest.qa.MAP" android:value="true" />
         </service>
         <!-- QA only. Authorized ADB shell can export diagnostics; no network listener. -->
         <provider android:name=".DeviceLabProvider"

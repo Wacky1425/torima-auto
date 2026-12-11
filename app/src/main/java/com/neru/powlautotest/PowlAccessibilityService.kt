@@ -333,29 +333,30 @@ class PowlAccessibilityService:AccessibilityService(){
  private var queueStopButtonPressed=false
  internal fun observesEmptyQueueSteps():Boolean=
   queueOwner==null && !sequenceActive && !autoFlow.hasPendingGesture() && autoFlow.observesEmptySteps()
- internal fun startQueueMovement(owner:java.util.UUID, tab:RewardTabPolicy.Tab):Boolean {
+ internal fun startQueueCollection(owner:java.util.UUID, tab:RewardTabPolicy.Tab, mapOnly:Boolean):Boolean {
   if(queueOwner!=null || isAutomaticOperationRunning() || autoFlow.hasPendingGesture() || sequenceActive)return false
-  startAutomaticOperation(oneMove=true, tab=tab)
+  startAutomaticOperation(oneMove=!mapOnly, tab=tab, mapOnly=mapOnly)
   if(!isAutomaticOperationRunning())return false
   queueStopButtonPressed=false
   queueOwner=owner
   return true
  }
- internal fun queueMovementConfirmation(owner:java.util.UUID):Long?=
-  if(queueOwner==owner)autoFlow.confirmedSingleMoveAt else null
- internal fun wasQueueMovementStoppedByUser(owner:java.util.UUID):Boolean=
+ internal fun queueCollectionConfirmation(owner:java.util.UUID):Long?=
+  if(queueOwner==owner)autoFlow.confirmedSingleCollectionAt else null
+ internal fun wasQueueCollectionStoppedByUser(owner:java.util.UUID):Boolean=
   queueOwner==owner && queueStopButtonPressed
- internal fun stopQueueMovement(owner:java.util.UUID){
+ internal fun stopQueueCollection(owner:java.util.UUID){
   if(queueOwner==owner)autoFlow.stop()
  }
- internal fun releaseQueueMovement(owner:java.util.UUID):Boolean {
+ internal fun releaseQueueCollection(owner:java.util.UUID):Boolean {
   if(queueOwner!=owner || isAutomaticOperationRunning() || autoFlow.hasPendingGesture())return false
   queueOwner=null
   return true
  }
  fun startAutomaticOperation(oneMove:Boolean=false):String =
   startAutomaticOperation(oneMove,RewardTabPolicy.Tab.MOVE)
- private fun startAutomaticOperation(oneMove:Boolean,tab:RewardTabPolicy.Tab):String {
+ internal fun wasQueueMapEmpty(owner:java.util.UUID):Boolean=queueOwner==owner && autoFlow.queueMapEmpty
+ private fun startAutomaticOperation(oneMove:Boolean,tab:RewardTabPolicy.Tab,mapOnly:Boolean=false):String {
   if(queueOwner!=null)return "統合版からの実行が終了するまでお待ちください"
   if(manualRecorder.busy)return "手動記録を保存してから自動操作を開始してください"
   if(operationReporter.active)return "操作の報告を保存または中止してから開始してください"
@@ -367,7 +368,7 @@ class PowlAccessibilityService:AccessibilityService(){
    report=shown
    return shown
   }
-  val message=autoFlow.start(oneMove,tab)
+  val message=autoFlow.start(oneMove,tab,mapOnly)
   report=message
   return message
  }

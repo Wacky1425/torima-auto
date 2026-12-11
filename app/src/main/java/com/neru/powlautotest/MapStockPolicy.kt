@@ -20,6 +20,7 @@ internal object MapStockPolicy {
   return values.singleOrNull()
  }
  fun emptyConfirmed(count:Int?,reads:Int,elapsed:Long)=count==0 && reads>=2 && elapsed>=2500L
+ fun decreasedByOne(before:Int?,after:Int?)=before!=null && before>0 && after==before-1
  fun decreased(before:Int?,after:Int?)=before!=null && after!=null && after<before
  /** Supplied bottom navigation: search around the upper-right of the map icon.
   * PRESENT only; no-dot/covered/changed geometry remains unverified (UNKNOWN).

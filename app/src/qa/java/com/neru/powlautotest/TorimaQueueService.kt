@@ -71,6 +71,7 @@ class TorimaQueueService : Service() {
                     val tab = when (task) {
                         MOVEMENT -> RewardTabPolicy.Tab.MOVE
                         STEPS -> RewardTabPolicy.Tab.STEPS
+                        MAP -> RewardTabPolicy.Tab.UNKNOWN
                         else -> return true
                     }
                     val attempt = Attempt(id, reply, task, tab)
@@ -116,17 +117,18 @@ class TorimaQueueService : Service() {
                     }
                 } else {
                     attempt.firstEmptyStepsAt = null
-                    if (candidate.startQueueMovement(attempt.id, attempt.tab)) {
+                    if (candidate.startQueueCollection(attempt.id, attempt.tab, mapOnly = attempt.task == MAP)) {
                         attempt.engine = candidate
                         if (!send(attempt, 101)) stop(attempt)
                     }
                 }
             } else attempt.firstEmptyStepsAt = null
         } else {
-            val confirmedAt = engine.queueMovementConfirmation(attempt.id)
-            val userStopped = engine.wasQueueMovementStoppedByUser(attempt.id)
-            if (engine.releaseQueueMovement(attempt.id)) {
-                finish(attempt, confirmedAt, userStopped)
+            val confirmedAt = engine.queueCollectionConfirmation(attempt.id)
+            val mapEmpty = engine.wasQueueMapEmpty(attempt.id)
+            val userStopped = engine.wasQueueCollectionStoppedByUser(attempt.id)
+            if (engine.releaseQueueCollection(attempt.id)) {
+                finish(attempt, confirmedAt, userStopped, noTarget = mapEmpty)
                 return
             }
         }
@@ -144,7 +146,7 @@ class TorimaQueueService : Service() {
     private fun stop(attempt: Attempt) {
         if (active !== attempt) return
         attempt.stopping = true
-        attempt.engine?.stopQueueMovement(attempt.id)
+        attempt.engine?.stopQueueCollection(attempt.id)
     }
 
     private fun finish(attempt: Attempt, confirmedAt: Long?, userStopped: Boolean = false, noTarget: Boolean = false) {
@@ -159,7 +161,11 @@ class TorimaQueueService : Service() {
             })
             if (userStopped && confirmedAt == null) putBoolean("userStopped", true)
             if (confirmedAt != null) {
-                putString("screenKey", if (attempt.task == STEPS) "torima.steps_home" else "torima.move_home")
+                putString("screenKey", when (attempt.task) {
+                    STEPS -> "torima.steps_home"
+                    MAP -> "torima.map_stock"
+                    else -> "torima.move_home"
+                })
                 putLong("capturedAtMs", confirmedAt)
                 putString("foregroundPackage", TARGET)
             }
@@ -186,5 +192,6 @@ class TorimaQueueService : Service() {
         const val TARGET = "jp.co.incrementp.milemobile"
         const val MOVEMENT = "MOVEMENT"
         const val STEPS = "STEPS"
+        const val MAP = "MAP"
     }
 }

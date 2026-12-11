@@ -50,4 +50,12 @@ class MapStockPolicyTest {
   assertFalse(PostAdTransitionPolicy.canLeaveTransition("MAP_RECEIVE",false,false,3000))
   assertFalse(PostAdTransitionPolicy.canLeaveTransition("MAP_RECEIVE",true,false,2999))
  }
+
+ @Test fun oneChestRequiresExactlyOneVerifiedDecrease(){
+  org.junit.Assert.assertTrue(MapStockPolicy.decreasedByOne(2,1))
+  org.junit.Assert.assertTrue(MapStockPolicy.decreasedByOne(1,0))
+  org.junit.Assert.assertFalse(MapStockPolicy.decreasedByOne(2,0))
+  org.junit.Assert.assertFalse(MapStockPolicy.decreasedByOne(2,null))
+  org.junit.Assert.assertFalse(MapStockPolicy.decreasedByOne(null,0))
+ }
 }

@@ -29,6 +29,9 @@ class AutoFlow(
  private val h=Handler(Looper.getMainLooper())
  private val learned by lazy{LearnedActions(service)}
  private val collection by lazy{CollectionRunStore(service)}
+ private var queueMapOnly=false
+ internal var queueMapEmpty=false
+  private set
  private var mapPhase=MapStockPolicy.Phase.OFF
  private var mapSince=0L
  private var mapBadgePending=false
@@ -349,7 +352,7 @@ class AutoFlow(
   deferredHomeSince=0L
  }
  private var pendingGestures=0
- internal var confirmedSingleMoveAt:Long?=null
+ internal var confirmedSingleCollectionAt:Long?=null
   private set
  internal fun hasPendingGesture()=pendingGestures>0
 
@@ -388,8 +391,12 @@ class AutoFlow(
  }
 
  fun isRunning():Boolean=running
- internal fun start(oneMove:Boolean=false, tab:RewardTabPolicy.Tab=RewardTabPolicy.Tab.MOVE):String{
+ internal fun start(oneMove:Boolean=false, tab:RewardTabPolicy.Tab=RewardTabPolicy.Tab.MOVE, mapOnly:Boolean=false):String{
   if(running)return "自動操作はすでに実行中です。"
+  if(mapOnly && (activePackage()!=TARGET || readCurrent()?.let{mapStockCount(it)}==null))
+   return "ストック一覧と宝箱の残数を表示してください"
+  queueMapOnly=mapOnly
+  queueMapEmpty=false
   singleMove=null
   resetPromoClose()
   if(oneMove){
@@ -402,7 +409,7 @@ class AutoFlow(
    singleRewardTab=tab
    singleMove=CollectionTaskPolicy.SingleMove(remaining)
   }
-  confirmedSingleMoveAt=null
+  confirmedSingleCollectionAt=null
   running=true
   generation++
   steps=0
@@ -448,10 +455,15 @@ class AutoFlow(
   resetBadgeInspection()
   HomeRecoveryJournal.begin(service)
   HomeTrialJournal.beginRun(service)
-  if(oneMove)collection.begin(budgetMs=CollectionTaskPolicy.SINGLE_MOVE_BUDGET_MS)
+  if(mapOnly){
+   mapBeforeCount=null;mapReturnVerified=false;mapEmptySince=0L;mapEmptyReads=0
+   mapGo(MapStockPolicy.Phase.LIST,runStartedElapsed)
+   collection.begin("map_stock","マップ宝箱ストック","表示中の一覧から1回回収",budgetMs=180_000L)
+   update("QA：マップ宝箱1回の回収を検証（上限180秒）")
+  }else if(oneMove)collection.begin(budgetMs=CollectionTaskPolicy.SINGLE_MOVE_BUDGET_MS)
   else collection.begin()
   if(oneMove)update("QA：移動タンク1回の回収を検証（上限110秒）")
-  else update("起動中：移動タンク→歩数→マップ赤丸確認の順に動画回収（全体上限3時間）。学習ルール${LearnedActions.count(service)}件も照合")
+  else if(!mapOnly)update("起動中：移動タンク→歩数→マップ赤丸確認の順に動画回収（全体上限3時間）。学習ルール${LearnedActions.count(service)}件も照合")
   h.postDelayed(poll,450)
   return "自動操作を開始しました。不明な画面では一切タップしません。"
  }
@@ -2103,6 +2115,27 @@ class AutoFlow(
   update("${role.title}を画像照合中（$mapIconReads/2枚）。操作バーなしで撮影。未検出理由は診断へ記録")
   next(900);return true
  }
+ private fun isMapStockList(snap:Snapshot,labels:List<String>):Boolean=
+  labels.any{it.contains("ストックしている宝箱")} &&
+   labels.none{it=="ストック中" || it.contains("このまま受け取る") || it.contains("宝箱の底のおもちゃ")} &&
+   trustedAdEvidence(snap)==null
+
+ private fun mapStockCount(snap:Snapshot):Int?{
+  val labels=mapLabels(snap)
+  return if(isMapStockList(snap,labels))MapStockPolicy.count(labels) else null
+ }
+
+ private fun finishQueueMap(now:Long,empty:Boolean){
+  confirmedSingleCollectionAt=now
+  queueMapEmpty=empty
+  val status=if(empty)"NO_TARGET" else "COMPLETED"
+  val reason=if(empty)"マップ宝箱のストック0個を確認" else "マップ宝箱1個の残数減少を確認"
+  collection.finish(status,reason)
+  HomeTrialJournal.endRun(service,status,reason)
+  stop()
+  update(reason)
+ }
+
  private fun handleMapStock(snap:Snapshot,now:Long):Boolean {
   if(now-mapSince>120_000L){
    service.saveVisualScreenshot("マップ宝箱：${mapPhase.name}を確認できず",snap.count,false)
@@ -2112,9 +2145,7 @@ class AutoFlow(
   val labels=mapLabels(snap)
   val nav=mapButton(snap,"マップ")
   val stock=mapButton(snap,"ストック")
-  val list=labels.any{it.contains("ストックしている宝箱")} &&
-   labels.none{it=="ストック中" || it.contains("このまま受け取る") || it.contains("宝箱の底のおもちゃ")} &&
-   trustedAdEvidence(snap)==null
+  val list=isMapStockList(snap,labels)
   val count=if(list)MapStockPolicy.count(labels) else null
   when(mapPhase){
    MapStockPolicy.Phase.BADGE->{
@@ -2179,6 +2210,11 @@ class AutoFlow(
      update("宝箱回収後の残数減少を確認中：前=$mapBeforeCount / 今=$count")
      next(1000);return true
     }
+    if(queueMapOnly){
+     if(MapStockPolicy.decreasedByOne(mapBeforeCount,count))finishQueueMap(now,false)
+     else stopWithReason("マップ宝箱の残数が1個以外変化")
+     return true
+    }
     mapReturnVerified=true
     update("ストック減少を確認：$mapBeforeCount → $count")
    }
@@ -2186,7 +2222,8 @@ class AutoFlow(
     if(mapEmptySince==0L)mapEmptySince=now
     mapEmptyReads++
     if(MapStockPolicy.emptyConfirmed(count,mapEmptyReads,now-mapEmptySince)){
-     finishAllCollection("ストック中0個を複数回確認")
+     if(queueMapOnly)finishQueueMap(now,true)
+     else finishAllCollection("ストック中0個を複数回確認")
     }else{update("ストック0個を再確認中");next(1000)}
     return true
    }
@@ -2843,6 +2880,10 @@ class AutoFlow(
   if(!running)return
   try {
    val now=SystemClock.elapsedRealtime()
+   if(queueMapOnly && (now-runStartedElapsed>=180_000L || activePackage()!=TARGET)){
+    stopWithReason("QA：マップ宝箱の時間上限または対象外画面で停止")
+    return
+   }
    if(singleMove!=null){
     if(now-runStartedElapsed>=CollectionTaskPolicy.SINGLE_MOVE_BUDGET_MS){
      stopWithReason("QA：110秒以内に移動1回の完了を確認できず停止")
@@ -2894,7 +2935,7 @@ class AutoFlow(
     }else clearEmptyObservation()
     when(limit.observe(rewardHome,remaining)){
      CollectionTaskPolicy.SingleMove.Result.COMPLETE->{
-      confirmedSingleMoveAt=now
+      confirmedSingleCollectionAt=now
       collection.observeHome(requireNotNull(remaining),now)
       val reason="QA：${if(singleRewardTab==RewardTabPolicy.Tab.STEPS)"歩数" else "移動"}1回の回収を確認"
       collection.finish("COMPLETED",reason)
