@@ -14,6 +14,7 @@ internal object CollectionTaskPolicy {
  class SingleMove(private val initial:Int){
   enum class Result { PROCEED, WAIT, COMPLETE, STOP }
   private var leftHome=false
+  fun canConfirmEmpty():Boolean=initial==1 && leftHome
   fun observe(moveHome:Boolean,remaining:Int?):Result{
    if(!moveHome){
     leftHome=true

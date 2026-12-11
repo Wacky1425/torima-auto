@@ -377,8 +377,11 @@ class AutoFlow(
   if(running || activePackage()!=TARGET)return false
   val snap=readCurrent()?:return false
   if(blockedRewardObservation(snap) || selectedRewardTab(snap)!=RewardTabPolicy.Tab.STEPS)return false
+  return emptySteps(snap,currentRemaining(snap))
+ }
+
+ private fun emptySteps(snap:Snapshot,count:Int?):Boolean{
   val divider=rewardSeparator(snap)?:return false
-  val count=currentRemaining(snap)
   val videoEnabled=upperVideoButtonEnabled(snap,divider)
   val hasStepHero=snap.has("今日の歩数") || (snap.has("今日の") && snap.has("歩数"))
   return RewardTabPolicy.queueStepsEmpty(count,hasStepHero,videoEnabled,snap.count)
@@ -2883,7 +2886,12 @@ class AutoFlow(
    singleMove?.let{limit->
     val rewardHome=rewardHomeLayout(snapshot) && !blockedRewardObservation(snapshot) &&
      selectedRewardTab(snapshot)==singleRewardTab
-    val remaining=if(rewardHome)currentRemaining(snapshot) else null
+    var remaining=if(rewardHome)currentRemaining(snapshot) else null
+    if(singleRewardTab==RewardTabPolicy.Tab.STEPS && rewardHome && remaining==null &&
+     limit.canConfirmEmpty() && snapshot.has("たくさん歩いてマイルを獲得しよう") && emptySteps(snapshot,null)){
+     if(!observeEmptyHome(now,"歩数の残数表示が消え、動画ボタンが無効"))return
+     remaining=0
+    }else clearEmptyObservation()
     when(limit.observe(rewardHome,remaining)){
      CollectionTaskPolicy.SingleMove.Result.COMPLETE->{
       confirmedSingleMoveAt=now

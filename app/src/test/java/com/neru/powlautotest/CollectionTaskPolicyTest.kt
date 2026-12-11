@@ -51,4 +51,15 @@ class CollectionTaskPolicyTest {
   org.junit.Assert.assertFalse(RewardTabPolicy.queueStepsEmpty(0,true,true,15))
   org.junit.Assert.assertFalse(RewardTabPolicy.queueStepsEmpty(0,false,false,15))
  }
+
+ @Test fun emptyStepsCanOnlyFinishTheLastRewardAfterLeavingTheTab(){
+  val last=CollectionTaskPolicy.SingleMove(1)
+  val multiple=CollectionTaskPolicy.SingleMove(2)
+  org.junit.Assert.assertFalse(last.canConfirmEmpty())
+  last.observe(false,null)
+  multiple.observe(false,null)
+  org.junit.Assert.assertTrue(last.canConfirmEmpty())
+  org.junit.Assert.assertFalse(multiple.canConfirmEmpty())
+  org.junit.Assert.assertEquals(CollectionTaskPolicy.SingleMove.Result.COMPLETE,last.observe(true,0))
+ }
 }
