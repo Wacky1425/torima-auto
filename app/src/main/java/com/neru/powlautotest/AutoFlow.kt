@@ -347,6 +347,31 @@ class AutoFlow(
   deferredHomeTrial=null
   deferredHomeSince=0L
  }
+ private var pendingGestures=0
+ internal var confirmedSingleMoveAt:Long?=null
+  private set
+ internal fun hasPendingGesture()=pendingGestures>0
+
+ private fun dispatchTrackedGesture(
+  gesture:GestureDescription,
+  callback:AccessibilityService.GestureResultCallback,
+  handler:Handler?
+ ):Boolean{
+  pendingGestures++
+  val accepted=service.dispatchGesture(gesture,object:AccessibilityService.GestureResultCallback(){
+   override fun onCompleted(description:GestureDescription?){
+    pendingGestures--
+    callback.onCompleted(description)
+   }
+   override fun onCancelled(description:GestureDescription?){
+    pendingGestures--
+    callback.onCancelled(description)
+   }
+  },handler)
+  if(!accepted)pendingGestures--
+  return accepted
+ }
+
  fun isRunning():Boolean=running
  fun start(oneMove:Boolean=false):String{
   if(running)return "自動操作はすでに実行中です。"
@@ -360,6 +385,7 @@ class AutoFlow(
    if(remaining==null || remaining<=0)return "移動画面で残り回数を確認できる状態から開始してください"
    singleMove=CollectionTaskPolicy.SingleMove(remaining)
   }
+  confirmedSingleMoveAt=null
   running=true
   generation++
   steps=0
@@ -1588,7 +1614,7 @@ class AutoFlow(
    val gesture=GestureDescription.Builder().addStroke(
     GestureDescription.StrokeDescription(path,0,
      HomeSwipeRecoveryPolicy.SWIPE_DURATION_MS)).build()
-   val accepted=service.dispatchGesture(gesture,
+   val accepted=dispatchTrackedGesture(gesture,
     object:AccessibilityService.GestureResultCallback(){
      override fun onCancelled(gestureDescription:GestureDescription?){
       abort("短い上スワイプがキャンセル")
@@ -1881,7 +1907,7 @@ class AutoFlow(
   val gesture=GestureDescription.Builder()
    .addStroke(GestureDescription.StrokeDescription(path,0,holdMs)).build()
   val id=generation
-  val accepted=service.dispatchGesture(gesture,object:AccessibilityService.GestureResultCallback(){
+  val accepted=dispatchTrackedGesture(gesture,object:AccessibilityService.GestureResultCallback(){
    override fun onCompleted(gestureDescription:GestureDescription?){
     if(id!=generation||!running)return
     if(info.startsWith("HOME試行 ")){
@@ -2846,6 +2872,7 @@ class AutoFlow(
     val remaining=if(moveHome)currentRemaining(snapshot) else null
     when(limit.observe(moveHome,remaining)){
      CollectionTaskPolicy.SingleMove.Result.COMPLETE->{
+      confirmedSingleMoveAt=now
       collection.observeHome(requireNotNull(remaining),now)
       val reason="QA：移動1回の回収を確認"
       collection.finish("COMPLETED",reason)

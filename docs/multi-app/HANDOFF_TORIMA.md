@@ -388,3 +388,10 @@
 - QA100043の利用者開始分の運転を監視。残り4→3と券8枚を確認後、Rokidの右上×が表示されたまま「撮影待ち」に停滞。ローカル証拠は `app/device-lab/artifacts/20261204-155135-qa-monitor/`。AutoFlow・PowlAccessibilityService・ScreenshotDiagnosticsで学習済み候補と画面全体の×を同じ撮影から確認し、別々の画像取得を競合させない。動画広告内で安定して見えた高信頼の×を優先。Python14件成功。修正版の端末更新と再試験は未実施。
 - QA100044（`863736a`、署名CI #47285285176）を上書き。Accessibilityは設定上オンを保持し、QAを開き直すと接続済み。利用者が進行中の広告から開始すると、Rokidの横長Skipが表示されたまま動画開始履歴がないため停止。横長Skipの図形・ラベル部分と右下の広告情報アイコンが揃う表示を2枚確認した場合は、広告の途中からもSkipを操作し、その後の×判定へ進めるよう変更。Kotlinで実機Skip画像3枚を認識し、右上×・左上×・報酬の3画面を除外。Python14件成功。ローカル証拠は `qa44-skip-now.png` と `qa44-skip-now.zip`。修正版実機は未確認。
 - 途中再開のコード `ef1bd32` は署名CI #47288334108 成功、QA100045公開。利用者運転中のため未更新。回収残り2回の後、黄色のミッションAお知らせでQA100044が停止。TorimaPromoClosePolicyに同じBraze閉じる領域の黄色配色を追加。実機画像再生で黄色と従来のオレンジの×を検出し、横長Skip・ガチャ報酬では検出なし。Python14件成功。証拠は `app/device-lab/artifacts/20261204-162329-user-monitor/`。停止時は画面を取得できたが診断ZIPは取得できなかった。修正版実機は未確認。
+
+## 2026-12-10 統合版との移動タンク連携
+
+- `dev/torima` の `98b059a` で、QA専用 `TorimaQueueService`、`AutoFlow` の移動1回完了時刻、`PowlAccessibilityService` の試行所有と停止確認を追加。正式版のマニフェストと配布設定は従来どおり。
+- 連携APKのビルドでは、相互に実際の署名証明書を指定する。Torima QAには `-PneruHostSignerSha256=<統合DebugのSHA-256>`、統合Debugには `-PtorimaQaSignerSha256=<固定署名QAのSHA-256>` を渡す。証明書はSDKの `apksigner verify --print-certs` で確認する。署名条件の設定が空なら連携は無効。
+- 既存QAと同じ署名のビルドを用意した後、OPPOの無線ADBで通常完了と途中停止を確認する。歩数・マップはこの試行の対象外。既存のQA 3.14-qa.100044には新サービスがない。
+- TorimaのDebugとQAの単体テストが各174件合格。統合APKの証明書を指定したQAもKotlin・DEXまでは成功。固定署名のローカルkeystoreがないため packageQa は distribution の storeFile 不足で停止。実機を更新する前に配布用と同じ署名の検証APKを用意する。

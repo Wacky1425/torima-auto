@@ -60,6 +60,7 @@ jobs:
       - name: Test and build signed QA (no stable APK publication)
         env:
           MODULE: ${{ steps.app.outputs.module }}
+          ORG_GRADLE_PROJECT_neruHostSignerSha256: ${{ env.APP_KEY == 'torima' && github.ref_name == 'dev/torima' && '1a077df8a2651f5dc9450a1ee009f0ec4002d879a39c385a312a20a65fe21a31' || '' }}
           QA_VERSION_CODE: ${{ steps.app.outputs.version_code }}
           TORIMA_KEYSTORE: ${{ runner.temp }}/qa.jks
           TORIMA_STORE_PASSWORD: ${{ secrets[format('{0}_STORE_PASSWORD', steps.app.outputs.signing_prefix)] }}

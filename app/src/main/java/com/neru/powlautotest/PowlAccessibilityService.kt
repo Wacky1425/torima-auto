@@ -329,7 +329,26 @@ class PowlAccessibilityService:AccessibilityService(){
   return msg
  }
  fun isAutomaticOperationRunning():Boolean=autoFlow.isRunning()
+ private var queueOwner:java.util.UUID?=null
+ internal fun startQueueMovement(owner:java.util.UUID):Boolean {
+  if(queueOwner!=null || isAutomaticOperationRunning() || autoFlow.hasPendingGesture() || sequenceActive)return false
+  startAutomaticOperation(oneMove=true)
+  if(!isAutomaticOperationRunning())return false
+  queueOwner=owner
+  return true
+ }
+ internal fun queueMovementConfirmation(owner:java.util.UUID):Long?=
+  if(queueOwner==owner)autoFlow.confirmedSingleMoveAt else null
+ internal fun stopQueueMovement(owner:java.util.UUID){
+  if(queueOwner==owner)autoFlow.stop()
+ }
+ internal fun releaseQueueMovement(owner:java.util.UUID):Boolean {
+  if(queueOwner!=owner || isAutomaticOperationRunning() || autoFlow.hasPendingGesture())return false
+  queueOwner=null
+  return true
+ }
  fun startAutomaticOperation(oneMove:Boolean=false):String {
+  if(queueOwner!=null)return "統合版からの実行が終了するまでお待ちください"
   if(manualRecorder.busy)return "手動記録を保存してから自動操作を開始してください"
   if(operationReporter.active)return "操作の報告を保存または中止してから開始してください"
   if(manualHomeComparison.isActive())
@@ -387,6 +406,7 @@ class PowlAccessibilityService:AccessibilityService(){
   report="停止しました。\n"+report
  }
  fun startSequence(){
+  if(queueOwner!=null){report="統合版からの実行が終了するまでお待ちください";return}
   if(manualRecorder.busy){report="手動記録を保存してから自動操作を開始してください";return}
   runId++
   sequenceActive=false

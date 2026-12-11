@@ -36,6 +36,10 @@ android {
         create("qa") {
             initWith(getByName("release"))
             applicationIdSuffix = ".qa"
+            val hostSigner = providers.gradleProperty("neruHostSignerSha256").orElse("").get()
+            require(hostSigner.isEmpty() || hostSigner.matches(Regex("[0-9a-fA-F]{64}")))
+            resValue("string", "neru_host_signer", hostSigner)
+            resValue("bool", "neru_bridge_enabled", hostSigner.isNotEmpty().toString())
             val qaCode = System.getenv("QA_VERSION_CODE")?.toIntOrNull()
             if (qaCode != null) {
                 require(qaCode in 100001..2100000000)
