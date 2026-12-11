@@ -310,7 +310,7 @@ class ScreenCollector(private val service:PowlAccessibilityService) {
    }
    primary.addView(control("▶ 開始"){updateAutoStatus(service.startAutomaticOperation())},
     LinearLayout.LayoutParams(0,dp(49),1f))
-   primary.addView(control("■ 停止"){updateAutoStatus(service.stopAutomaticOperation())},
+   primary.addView(control("■ 停止"){updateAutoStatus(service.stopAutomaticOperation(fromStopButton=true))},
     LinearLayout.LayoutParams(0,dp(49),1f))
    primary.addView(control("学習・報告"){updateAutoStatus(service.showLearningMenu())},
     LinearLayout.LayoutParams(0,dp(49),1f))

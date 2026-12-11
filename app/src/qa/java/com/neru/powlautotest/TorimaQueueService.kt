@@ -104,8 +104,9 @@ class TorimaQueueService : Service() {
             }
         } else {
             val confirmedAt = engine.queueMovementConfirmation(attempt.id)
+            val userStopped = engine.wasQueueMovementStoppedByUser(attempt.id)
             if (engine.releaseQueueMovement(attempt.id)) {
-                finish(attempt, confirmedAt)
+                finish(attempt, confirmedAt, userStopped)
                 return
             }
         }
@@ -126,12 +127,13 @@ class TorimaQueueService : Service() {
         attempt.engine?.stopQueueMovement(attempt.id)
     }
 
-    private fun finish(attempt: Attempt, confirmedAt: Long?) {
+    private fun finish(attempt: Attempt, confirmedAt: Long?, userStopped: Boolean = false) {
         active = null
         attempt.reply.binder.unlinkToDeath(attempt.death, 0)
         val result = Bundle().apply {
             putString("task", MOVEMENT)
             putString("status", if (confirmedAt == null) "ERROR" else "COMPLETED")
+            if (userStopped && confirmedAt == null) putBoolean("userStopped", true)
             if (confirmedAt != null) {
                 putString("screenKey", "torima.move_home")
                 putLong("capturedAtMs", confirmedAt)

@@ -330,15 +330,19 @@ class PowlAccessibilityService:AccessibilityService(){
  }
  fun isAutomaticOperationRunning():Boolean=autoFlow.isRunning()
  private var queueOwner:java.util.UUID?=null
+ private var queueStopButtonPressed=false
  internal fun startQueueMovement(owner:java.util.UUID):Boolean {
   if(queueOwner!=null || isAutomaticOperationRunning() || autoFlow.hasPendingGesture() || sequenceActive)return false
   startAutomaticOperation(oneMove=true)
   if(!isAutomaticOperationRunning())return false
+  queueStopButtonPressed=false
   queueOwner=owner
   return true
  }
  internal fun queueMovementConfirmation(owner:java.util.UUID):Long?=
   if(queueOwner==owner)autoFlow.confirmedSingleMoveAt else null
+ internal fun wasQueueMovementStoppedByUser(owner:java.util.UUID):Boolean=
+  queueOwner==owner && queueStopButtonPressed
  internal fun stopQueueMovement(owner:java.util.UUID){
   if(queueOwner==owner)autoFlow.stop()
  }
@@ -363,9 +367,10 @@ class PowlAccessibilityService:AccessibilityService(){
   report=message
   return message
  }
- fun stopAutomaticOperation():String {
+ fun stopAutomaticOperation(fromStopButton:Boolean=false):String {
   if(manualRecorder.active)return manualRecorder.stop()
   if(manualRecorder.saving)return "手動記録を保存中です"
+  if(fromStopButton && queueOwner!=null && autoFlow.isRunning())queueStopButtonPressed=true
   autoFlow.stop()
   runId++
   sequenceActive=false
