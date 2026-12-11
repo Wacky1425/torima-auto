@@ -43,6 +43,7 @@ class AutoFlow(
  private var mapReturnVerified=false
  private var rewardPhase=RewardTabPolicy.Phase.MOVE
  private var runStartedElapsed=0L
+ private var singleRewardTab=RewardTabPolicy.Tab.MOVE
  private var singleMove:CollectionTaskPolicy.SingleMove?=null
  private val promoCloseGate=LearnedXPresence.Gate()
  private var promoProbePending=false
@@ -372,17 +373,30 @@ class AutoFlow(
   return accepted
  }
 
+ internal fun observesEmptySteps():Boolean{
+  if(running || activePackage()!=TARGET)return false
+  val snap=readCurrent()?:return false
+  if(blockedRewardObservation(snap) || selectedRewardTab(snap)!=RewardTabPolicy.Tab.STEPS)return false
+  val divider=rewardSeparator(snap)?:return false
+  val count=currentRemaining(snap)
+  val videoEnabled=upperVideoButtonEnabled(snap,divider)
+  val hasStepHero=snap.has("今日の歩数") || (snap.has("今日の") && snap.has("歩数"))
+  return RewardTabPolicy.queueStepsEmpty(count,hasStepHero,videoEnabled,snap.count)
+ }
+
  fun isRunning():Boolean=running
- fun start(oneMove:Boolean=false):String{
+ internal fun start(oneMove:Boolean=false, tab:RewardTabPolicy.Tab=RewardTabPolicy.Tab.MOVE):String{
   if(running)return "自動操作はすでに実行中です。"
   singleMove=null
   resetPromoClose()
   if(oneMove){
+   require(tab==RewardTabPolicy.Tab.MOVE || tab==RewardTabPolicy.Tab.STEPS)
    val snap=readCurrent()
    val remaining=if(snap!=null && activePackage()==TARGET && rewardHomeLayout(snap) &&
-    !blockedRewardObservation(snap) && selectedRewardTab(snap)==RewardTabPolicy.Tab.MOVE)
+    !blockedRewardObservation(snap) && selectedRewardTab(snap)==tab)
     currentRemaining(snap) else null
-   if(remaining==null || remaining<=0)return "移動画面で残り回数を確認できる状態から開始してください"
+   if(remaining==null || remaining<=0)return "対象タブで残り回数を確認できる状態から開始してください"
+   singleRewardTab=tab
    singleMove=CollectionTaskPolicy.SingleMove(remaining)
   }
   confirmedSingleMoveAt=null
@@ -423,7 +437,7 @@ class AutoFlow(
   homeRecoveryActive=false
   mapPhase=MapStockPolicy.Phase.OFF
   mapBadgePending=false
-  rewardPhase=RewardTabPolicy.Phase.MOVE
+  rewardPhase=if(oneMove && tab==RewardTabPolicy.Tab.STEPS)RewardTabPolicy.Phase.STEPS else RewardTabPolicy.Phase.MOVE
   runStartedElapsed=SystemClock.elapsedRealtime()
   emptyHomeSince=0L
   emptyHomeReads=0
@@ -2867,14 +2881,14 @@ class AutoFlow(
    if(handlePromoClose(snapshot,now))return
    val main=mainScreen(snapshot)
    singleMove?.let{limit->
-    val moveHome=rewardHomeLayout(snapshot) && !blockedRewardObservation(snapshot) &&
-     selectedRewardTab(snapshot)==RewardTabPolicy.Tab.MOVE
-    val remaining=if(moveHome)currentRemaining(snapshot) else null
-    when(limit.observe(moveHome,remaining)){
+    val rewardHome=rewardHomeLayout(snapshot) && !blockedRewardObservation(snapshot) &&
+     selectedRewardTab(snapshot)==singleRewardTab
+    val remaining=if(rewardHome)currentRemaining(snapshot) else null
+    when(limit.observe(rewardHome,remaining)){
      CollectionTaskPolicy.SingleMove.Result.COMPLETE->{
       confirmedSingleMoveAt=now
       collection.observeHome(requireNotNull(remaining),now)
-      val reason="QA：移動1回の回収を確認"
+      val reason="QA：${if(singleRewardTab==RewardTabPolicy.Tab.STEPS)"歩数" else "移動"}1回の回収を確認"
       collection.finish("COMPLETED",reason)
       HomeTrialJournal.endRun(service,"COMPLETED",reason)
       stop()
@@ -2882,7 +2896,7 @@ class AutoFlow(
       return
      }
      CollectionTaskPolicy.SingleMove.Result.WAIT->{
-      update("QA：移動画面の残回数更新を待機。次の動画は開きません")
+      update("QA：対象タブの残回数更新を待機。次の動画は開きません")
       next(850L)
       return
      }
@@ -2893,8 +2907,8 @@ class AutoFlow(
      CollectionTaskPolicy.SingleMove.Result.PROCEED->Unit
     }
     if(main.screen==MainScreenPolicy.Screen.MAP ||
-     (rewardHomeLayout(snapshot) && !blockedRewardObservation(snapshot) && !moveHome)){
-     stopWithReason("QA：移動以外の回収画面に入ったため停止")
+     (rewardHomeLayout(snapshot) && !blockedRewardObservation(snapshot) && !rewardHome)){
+     stopWithReason("QA：対象外の回収画面に入ったため停止")
      return
     }
    }

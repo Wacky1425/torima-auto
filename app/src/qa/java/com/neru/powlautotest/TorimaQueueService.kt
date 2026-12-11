@@ -25,10 +25,11 @@ class TorimaQueueService : Service() {
     private val receiver = Messenger(Handler(Looper.getMainLooper(), ::receive))
     private var active: Attempt? = null
 
-    private class Attempt(val id: UUID, val reply: Messenger) {
+    private class Attempt(val id: UUID, val reply: Messenger, val task: String, val tab: RewardTabPolicy.Tab) {
         val startDeadline = SystemClock.elapsedRealtime() + 15_000L
         var engine: PowlAccessibilityService? = null
         var stopping = false
+        var firstEmptyStepsAt: Long? = null
         lateinit var death: IBinder.DeathRecipient
     }
 
@@ -66,8 +67,13 @@ class TorimaQueueService : Service() {
                 1 -> {
                     if (current != null) return true
                     val requested = data.getStringArrayList("tasks")
-                    if (requested != arrayListOf(MOVEMENT)) return true
-                    val attempt = Attempt(id, reply)
+                    val task = requested?.singleOrNull() ?: return true
+                    val tab = when (task) {
+                        MOVEMENT -> RewardTabPolicy.Tab.MOVE
+                        STEPS -> RewardTabPolicy.Tab.STEPS
+                        else -> return true
+                    }
+                    val attempt = Attempt(id, reply, task, tab)
                     attempt.death = IBinder.DeathRecipient { handler.post { stop(attempt) } }
                     reply.binder.linkToDeath(attempt.death, 0)
                     active = attempt
@@ -98,10 +104,24 @@ class TorimaQueueService : Service() {
             if (candidate != null && getSystemService(PowerManager::class.java).isInteractive &&
                 !getSystemService(KeyguardManager::class.java).isKeyguardLocked &&
                 candidate.rootInActiveWindow?.packageName?.toString() == TARGET &&
-                attempt.reply.binder.isBinderAlive && candidate.startQueueMovement(attempt.id)) {
-                attempt.engine = candidate
-                if (!send(attempt, 101)) stop(attempt)
-            }
+                attempt.reply.binder.isBinderAlive) {
+                if (attempt.tab == RewardTabPolicy.Tab.STEPS && candidate.observesEmptyQueueSteps()) {
+                    val now = SystemClock.elapsedRealtime()
+                    val first = attempt.firstEmptyStepsAt
+                    if (first == null) attempt.firstEmptyStepsAt = now
+                    else if (RewardTabPolicy.shouldFinishEmpty(first, 2, now)) {
+                        send(attempt, 101)
+                        finish(attempt, now, noTarget = true)
+                        return
+                    }
+                } else {
+                    attempt.firstEmptyStepsAt = null
+                    if (candidate.startQueueMovement(attempt.id, attempt.tab)) {
+                        attempt.engine = candidate
+                        if (!send(attempt, 101)) stop(attempt)
+                    }
+                }
+            } else attempt.firstEmptyStepsAt = null
         } else {
             val confirmedAt = engine.queueMovementConfirmation(attempt.id)
             val userStopped = engine.wasQueueMovementStoppedByUser(attempt.id)
@@ -127,15 +147,19 @@ class TorimaQueueService : Service() {
         attempt.engine?.stopQueueMovement(attempt.id)
     }
 
-    private fun finish(attempt: Attempt, confirmedAt: Long?, userStopped: Boolean = false) {
+    private fun finish(attempt: Attempt, confirmedAt: Long?, userStopped: Boolean = false, noTarget: Boolean = false) {
         active = null
         attempt.reply.binder.unlinkToDeath(attempt.death, 0)
         val result = Bundle().apply {
-            putString("task", MOVEMENT)
-            putString("status", if (confirmedAt == null) "ERROR" else "COMPLETED")
+            putString("task", attempt.task)
+            putString("status", when {
+                confirmedAt == null -> "ERROR"
+                noTarget -> "NO_TARGET"
+                else -> "COMPLETED"
+            })
             if (userStopped && confirmedAt == null) putBoolean("userStopped", true)
             if (confirmedAt != null) {
-                putString("screenKey", "torima.move_home")
+                putString("screenKey", if (attempt.task == STEPS) "torima.steps_home" else "torima.move_home")
                 putLong("capturedAtMs", confirmedAt)
                 putString("foregroundPackage", TARGET)
             }
@@ -161,5 +185,6 @@ class TorimaQueueService : Service() {
         const val HOST = "com.neru.automation"
         const val TARGET = "jp.co.incrementp.milemobile"
         const val MOVEMENT = "MOVEMENT"
+        const val STEPS = "STEPS"
     }
 }

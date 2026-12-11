@@ -331,9 +331,11 @@ class PowlAccessibilityService:AccessibilityService(){
  fun isAutomaticOperationRunning():Boolean=autoFlow.isRunning()
  private var queueOwner:java.util.UUID?=null
  private var queueStopButtonPressed=false
- internal fun startQueueMovement(owner:java.util.UUID):Boolean {
+ internal fun observesEmptyQueueSteps():Boolean=
+  queueOwner==null && !sequenceActive && !autoFlow.hasPendingGesture() && autoFlow.observesEmptySteps()
+ internal fun startQueueMovement(owner:java.util.UUID, tab:RewardTabPolicy.Tab):Boolean {
   if(queueOwner!=null || isAutomaticOperationRunning() || autoFlow.hasPendingGesture() || sequenceActive)return false
-  startAutomaticOperation(oneMove=true)
+  startAutomaticOperation(oneMove=true, tab=tab)
   if(!isAutomaticOperationRunning())return false
   queueStopButtonPressed=false
   queueOwner=owner
@@ -351,7 +353,9 @@ class PowlAccessibilityService:AccessibilityService(){
   queueOwner=null
   return true
  }
- fun startAutomaticOperation(oneMove:Boolean=false):String {
+ fun startAutomaticOperation(oneMove:Boolean=false):String =
+  startAutomaticOperation(oneMove,RewardTabPolicy.Tab.MOVE)
+ private fun startAutomaticOperation(oneMove:Boolean,tab:RewardTabPolicy.Tab):String {
   if(queueOwner!=null)return "統合版からの実行が終了するまでお待ちください"
   if(manualRecorder.busy)return "手動記録を保存してから自動操作を開始してください"
   if(operationReporter.active)return "操作の報告を保存または中止してから開始してください"
@@ -363,7 +367,7 @@ class PowlAccessibilityService:AccessibilityService(){
    report=shown
    return shown
   }
-  val message=autoFlow.start(oneMove)
+  val message=autoFlow.start(oneMove,tab)
   report=message
   return message
  }

@@ -42,4 +42,13 @@ class CollectionTaskPolicyTest {
  @Test fun defaultBudgetIsThreeHours(){
   assertEquals(10_800_000L,CollectionTaskPolicy.BUDGET_MS)
  }
+
+ @Test fun queueStepsRequiresAnEmptyScreenWithoutAnEnabledVideoButton(){
+  org.junit.Assert.assertTrue(RewardTabPolicy.queueStepsEmpty(0,true,false,15))
+  org.junit.Assert.assertTrue(RewardTabPolicy.queueStepsEmpty(null,true,false,15))
+  org.junit.Assert.assertFalse(RewardTabPolicy.queueStepsEmpty(null,true,false,14))
+  org.junit.Assert.assertFalse(RewardTabPolicy.queueStepsEmpty(2,true,false,15))
+  org.junit.Assert.assertFalse(RewardTabPolicy.queueStepsEmpty(0,true,true,15))
+  org.junit.Assert.assertFalse(RewardTabPolicy.queueStepsEmpty(0,false,false,15))
+ }
 }

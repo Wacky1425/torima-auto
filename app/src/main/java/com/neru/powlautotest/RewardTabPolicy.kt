@@ -38,6 +38,9 @@ internal object RewardTabPolicy {
   onSteps && divider && hasStepHero && !blocked &&
    remaining==null && !videoButtonEnabled
 
+ fun queueStepsEmpty(remaining:Int?,hasStepHero:Boolean,videoButtonEnabled:Boolean,nodeCount:Int):Boolean =
+  hasStepHero && !videoButtonEnabled && (remaining==0 || (remaining==null && nodeCount>=15))
+
  fun shouldFinishEmpty(firstRead:Long,readCount:Int,now:Long):Boolean =
   firstRead>0L && readCount>=2 && now-firstRead>=EMPTY_CONFIRM_MS
 
