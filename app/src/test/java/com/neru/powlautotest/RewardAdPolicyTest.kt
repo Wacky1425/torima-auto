@@ -3,6 +3,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RewardAdPolicyTest {
+ @Test fun mapQueueRejectsStoredSkipButKeepsOtherLearnedActions(){
+  assertFalse(RewardAdPolicy.allowsLearnedAction(true," Skip "))
+  assertTrue(RewardAdPolicy.allowsLearnedAction(false,"Skip"))
+  assertTrue(RewardAdPolicy.allowsLearnedAction(true,"Close"))
+ }
+
  @Test fun recognizesTicketDeclineOnCurrentAndOlderDialogs(){
   assertTrue(RewardAdPolicy.ticketDeclineButton("使わない（動画を見る）",102,1492,978,1648))
   assertTrue(RewardAdPolicy.ticketDeclineButton("使わない",102,1510,978,1666))

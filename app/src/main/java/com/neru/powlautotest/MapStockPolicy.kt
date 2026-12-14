@@ -6,7 +6,8 @@ internal object MapStockPolicy {
  enum class EntryAction { TODAY, STOCK }
  /** Today is optional: absence means the current map can open stock directly. */
  fun entryAction(todayVisible:Boolean)=if(todayVisible)EntryAction.TODAY else EntryAction.STOCK
- fun bottomOffer(labels:List<String>)=labels.any{it.contains("宝箱の底")} &&
+ val bottomCaptions=arrayOf("宝箱の底のおもちゃをチェック","宝箱の底の方もチェック")
+ fun bottomOffer(labels:List<String>)=labels.any{it in bottomCaptions} &&
   labels.any{it.contains("このまま受け取る")}
  fun rolePhaseAllowed(role:AppNavigationRules.Role,phase:Phase)=when(role){
   AppNavigationRules.Role.MAP->phase==Phase.OPEN_MAP

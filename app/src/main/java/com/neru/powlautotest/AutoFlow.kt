@@ -293,7 +293,7 @@ class AutoFlow(
  private fun visualOverlayDecision(snap:Snapshot):Decision?{
   val marker=liveVisual?:return null
   val now=SystemClock.elapsedRealtime()
-  val requiredMs=if(FastAdMode.enabled(service))900L else 1_600L
+  val requiredMs=if(fastAdEnabled())900L else 1_600L
   if(now-liveVisualAt>2_800L || liveVisualCount<2 ||
    now-liveVisualSince<requiredMs)return null
   val proven=trustedAdEvidence(snap)!=null
@@ -1376,7 +1376,7 @@ class AutoFlow(
   // A registered rule is more specific than the generic close-button guess.
   // Its target is already matched by screen features, ID/class and bounds.
   val memory=learned.match(snap.root)
-  if(memory!=null){
+  if(memory!=null && RewardAdPolicy.allowsLearnedAction(queueMapOnly,memory.title)){
    val item=Item(memory.node,memory.node.text?.toString().orEmpty(),
     memory.node.contentDescription?.toString().orEmpty(),memory.bounds)
    // Distinguish successive slides (Ad 1 of 2 / Ad 2 of 2) even when
@@ -1987,18 +1987,18 @@ class AutoFlow(
  }
  private fun mapLabels(snap:Snapshot)=snap.nodes.filter{it.node.isVisibleToUser}
   .flatMap{listOf(it.text.trim(),it.desc.trim())}.filter{it.isNotBlank()}
- private fun mapButton(snap:Snapshot,caption:String):Item? {
+ private fun mapButton(snap:Snapshot,vararg captions:String):Item? {
   val bounds=Rect();snap.root.getBoundsInScreen(bounds)
   val w=bounds.width();val h=bounds.bottom
   fun allowed(r:Rect):Boolean = r.width()>0 && r.height()>0 &&
-   r.width()<=w*95/100 && r.height()<=h*15/100 && when(caption){
+   r.width()<=w*95/100 && r.height()<=h*15/100 && when(captions.singleOrNull()){
     "ホーム","HOME"->r.centerY()>h*85/100 && r.centerX()<w*30/100
     "マップ"->r.centerY()>h*85/100 && r.centerX() in (w*60/100)..(w*80/100)
     "ストック"->r.centerX()>w*60/100 && r.centerY() in (h*40/100)..(h*90/100)
     else->true
    }
   val candidates=snap.nodes.filter{it.node.isVisibleToUser && allowed(it.rect) &&
-   (it.text.trim()==caption || it.desc.trim()==caption)}.mapNotNull { label->
+   (it.text.trim() in captions || it.desc.trim() in captions)}.mapNotNull { label->
    if(label.canPress)return@mapNotNull label
    var node=label.node.parent;var depth=0
    var hit:Item?=null
@@ -2016,7 +2016,7 @@ class AutoFlow(
  }
  private fun mapDecision(snap:Snapshot):Decision? {
   val labels=mapLabels(snap)
-  val bottom=mapButton(snap,"宝箱の底のおもちゃをチェック")
+  val bottom=mapButton(snap,*MapStockPolicy.bottomCaptions)
   if(bottom!=null && mapPhase==MapStockPolicy.Phase.FIRST_AD && labels.any{it.contains("このまま受け取る")})
    return Decision("MAP_BOTTOM","宝箱の底をチェック（2本目の広告）","MAP_BOTTOM",bottom)
   val receive=mapButton(snap,"このまま受け取る")
@@ -2117,7 +2117,7 @@ class AutoFlow(
  }
  private fun isMapStockList(snap:Snapshot,labels:List<String>):Boolean=
   labels.any{it.contains("ストックしている宝箱")} &&
-   labels.none{it=="ストック中" || it.contains("このまま受け取る") || it.contains("宝箱の底のおもちゃ")} &&
+   labels.none{it=="ストック中" || it.contains("このまま受け取る") || it in MapStockPolicy.bottomCaptions} &&
    trustedAdEvidence(snap)==null
 
  private fun mapStockCount(snap:Snapshot):Int?{
@@ -2252,7 +2252,7 @@ class AutoFlow(
    return mapTap(snap,first,"row","ストック宝箱を1個開く（残り${count}個）",now)
   }
   if(mapPhase==MapStockPolicy.Phase.FIRST_AD && MapStockPolicy.bottomOffer(labels) &&
-   mapButton(snap,"宝箱の底のおもちゃをチェック")==null && trustedAdEvidence(snap)==null){
+   mapButton(snap,*MapStockPolicy.bottomCaptions)==null && trustedAdEvidence(snap)==null){
    return openStockByImage(now,true,AppNavigationRules.Role.BOTTOM)
   }
   val decision=mapDecision(snap)
@@ -2564,8 +2564,10 @@ class AutoFlow(
   * Protect the four seconds right after exit. Once the next *actual* screen
   * is stable, even if it is another ad, normal screen-specific actions resume.
   */
+ private fun fastAdEnabled()=!queueMapOnly && FastAdMode.enabled(service)
+
  private fun protectPostAdTransition(decision:Decision,snapshot:Snapshot,now:Long):Boolean{
-  if(FastAdMode.enabled(service)){
+  if(fastAdEnabled()){
    // Explicit experimental option: no post-ad quiet time, stable-screen
    // wait or 90-second transition lock. Other gacha UI stays distinct.
    postAdClosedAt=0L
@@ -3209,7 +3211,7 @@ class AutoFlow(
     waitingSince=now
     lastActionTitle=decision.display
     fallbackAttempted=false
-    if(FastAdMode.shouldStartPostAdGuard(FastAdMode.enabled(service),
+    if(FastAdMode.shouldStartPostAdGuard(fastAdEnabled(),
       PostAdTransitionPolicy.isAdTransitionAction(decision.kind))){
      postAdClosedAt=now
      postAdNextKind=""
@@ -3236,7 +3238,7 @@ class AutoFlow(
     return
    }
    val last=recentActions[decision.key]?:0L
-   val cooldown=if(FastAdMode.enabled(service) &&
+   val cooldown=if(fastAdEnabled() &&
     decision.kind in listOf("AD_CLOSE","AD_VISUAL_X","AD_VISUAL_NEXT"))
     2_500L else LearnedClosePolicy.repeatCooldown(decision.kind)
    if(now-last<cooldown){
@@ -3266,7 +3268,7 @@ class AutoFlow(
     update("動画再生へ進む操作を実行。広告表示中は画像の×検出も使用")
    }
    if(PostAdTransitionPolicy.isAdTransitionAction(decision.kind)){
-    if(FastAdMode.enabled(service)){
+    if(fastAdEnabled()){
      postAdClosedAt=0L
      postAdNextKind=""
      postAdNextSince=0L

@@ -51,6 +51,14 @@ class MapStockPolicyTest {
   assertFalse(PostAdTransitionPolicy.canLeaveTransition("MAP_RECEIVE",true,false,2999))
  }
 
+ @Test fun recognizesBothKnownBottomOffersOnlyWithReceiveOption(){
+  for(caption in listOf("宝箱の底のおもちゃをチェック","宝箱の底の方もチェック")){
+   assertTrue(MapStockPolicy.bottomOffer(listOf(caption,"このまま受け取る")))
+   assertFalse(MapStockPolicy.bottomOffer(listOf(caption)))
+  }
+  assertFalse(MapStockPolicy.bottomOffer(listOf("宝箱の底について","このまま受け取る")))
+ }
+
  @Test fun oneChestRequiresExactlyOneVerifiedDecrease(){
   org.junit.Assert.assertTrue(MapStockPolicy.decreasedByOne(2,1))
   org.junit.Assert.assertTrue(MapStockPolicy.decreasedByOne(1,0))

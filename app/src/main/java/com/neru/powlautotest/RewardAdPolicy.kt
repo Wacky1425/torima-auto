@@ -22,6 +22,7 @@ internal object RewardAdPolicy {
   }
  }
  fun isSkipLabel(value:String)=value.trim().lowercase() in setOf("skip","スキップ",">>","≫")
+ fun allowsLearnedAction(queueMapOnly:Boolean,title:String)=!queueMapOnly || !isSkipLabel(title)
  fun combinedCloseOrSkipId(value:String)=
   value.substringAfterLast('/').substringAfterLast(':').lowercase()=="close-or-skip-button"
  fun skipBounds(left:Int,top:Int,right:Int,bottom:Int,w:Int,h:Int):Boolean =
